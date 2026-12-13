@@ -353,6 +353,13 @@
     flex-wrap: nowrap;
   }
 
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
   /* iOS Search Bar & Inputs */
   .ios-search-wrap {
     position: relative;
@@ -514,19 +521,6 @@
     display: block;
   }
 
-  /* Visual focus guide matching small-text OCR crop region */
-  .ocr-crop-guide {
-    position: absolute;
-    left: 6%;
-    right: 6%;
-    top: 24%;
-    bottom: 24%;
-    border: 1.5px dashed rgba(255, 255, 255, 0.65);
-    border-radius: 10px;
-    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
-    pointer-events: none;
-  }
-
   .live-cam-hud {
     display: flex;
     align-items: center;
@@ -544,7 +538,7 @@
   .live-status-wrap {
     display: flex;
     align-items: center;
-    flex: 1 1 190px;
+    flex: 1 1 180px;
     font-weight: 500;
     line-height: 1.35;
   }
@@ -575,29 +569,6 @@
     gap: 6px;
     align-items: center;
     flex-wrap: wrap;
-  }
-
-  /* Subtle iOS Test Strip for 3x Auto-Lock */
-  .sim-bar {
-    margin-top: 10px;
-    padding: 9px 12px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    border: 0.5px solid var(--hairline);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .streak-pill {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--blue);
-    background: rgba(10, 132, 255, 0.14);
-    padding: 3px 9px;
-    border-radius: 999px;
   }
 
   /* iOS Verdict Cards */
@@ -769,31 +740,6 @@
     background: var(--blue);
     border-radius: 999px;
     transition: width 0.2s ease;
-  }
-
-  /* Quick Capsule Chips */
-  .quick-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 9px;
-  }
-
-  .chip-btn {
-    background: var(--surface-2);
-    color: var(--text);
-    border: 0.5px solid var(--hairline);
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.15s;
-  }
-
-  .chip-btn:active {
-    transform: scale(0.95);
-    border-color: var(--blue);
   }
 
   /* History List */
@@ -976,25 +922,39 @@
       </div>
       <div id="barcode-result"></div>
     </div>
-    <p class="ios-section-footer" data-i18n="barcodeTip">Tip: Many local Egyptian products don't have online ingredient lists yet. If a barcode has no ingredients, tap <strong>Label Cam</strong> to read the back label continuously.</p>
+    <p class="ios-section-footer" data-i18n="barcodeTip">Tip: Many local Egyptian products don't have online ingredient lists yet. If a barcode has no ingredients, tap <strong>Label Cam</strong> to snap or paste the back label.</p>
   </section>
 
-  <!-- TAB 2: LIVE LABEL CAMERA & TEXT CHECKER -->
+  <!-- TAB 2: EASY LABEL READER & TEXT CHECKER -->
   <section id="tab-ocr" class="panel">
-    <div class="ios-section-header" data-i18n="secOcr">Live Label OCR</div>
+    <div class="ios-section-header" data-i18n="secOcr">Easy Label Reader</div>
     <div class="card">
-      <h2 data-i18n="ocrHeading">Live Label Reader &amp; Text Check</h2>
-      <p class="subtext" data-i18n="ocrSub">Crops and upscales small ingredient text for sharper recognition, then auto-locks after 3 matching reads.</p>
+      <h2 data-i18n="ocrHeading">Snap, Paste, or Live-Scan Label</h2>
+      <p class="subtext" data-i18n="ocrSub">Use <strong>Snap Label Photo</strong> for crisp autofocus on tiny print, <strong>Paste &amp; Check</strong> from iPhone Live Text / Google Lens, or hands-free Live Cam.</p>
+
+      <!-- Primary Easy Action: Native Full-Res Camera Photo -->
+      <button type="button" class="btn" onclick="document.getElementById('snap-camera-file').click()" data-i18n="btnSnapCam">📸 Snap Label Photo (Best for Small Print)</button>
+      <input type="file" id="snap-camera-file" accept="image/*" capture="environment" style="display:none;" onchange="handleOcrImage(event)" />
+
+      <!-- Secondary Easy Actions: One-Tap Clipboard Paste + Gallery + Live Cam -->
+      <div class="action-grid">
+        <button type="button" class="btn btn-tinted" onclick="pasteAndAnalyzeClipboard()" data-i18n="btnPasteCheck">📋 Paste &amp; Check</button>
+        <button type="button" id="btn-live-ocr" class="btn btn-secondary" onclick="toggleLiveOcrCamera()" data-i18n="btnLiveCam">📹 Live Cam</button>
+      </div>
+      <div style="margin-top:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="document.getElementById('gallery-file').click()" data-i18n="btnGallery">🖼️ Choose Photo from Gallery</button>
+        <input type="file" id="gallery-file" accept="image/*" style="display:none;" onchange="handleOcrImage(event)" />
+      </div>
 
       <!-- iOS Segmented Control for OCR Language -->
-      <div class="ios-segmented" id="ocr-lang-seg" role="group" aria-label="OCR Language">
+      <div class="ios-segmented" id="ocr-lang-seg" role="group" aria-label="OCR Language" style="margin-top:12px;">
         <button type="button" class="active" data-lang="eng+ara" onclick="setOcrLang('eng+ara', this)" data-i18n="optEngAraShort">EN + AR (Egypt)</button>
         <button type="button" data-lang="eng" onclick="setOcrLang('eng', this)" data-i18n="optEngShort">English</button>
         <button type="button" data-lang="ara" onclick="setOcrLang('ara', this)" data-i18n="optAraShort">Arabic</button>
       </div>
 
       <!-- High-Contrast Glare Filter Switch Row -->
-      <div class="toggle-row" style="padding:10px 2px; margin-bottom:10px;">
+      <div class="toggle-row" style="padding:10px 2px; margin-bottom:4px;">
         <div>
           <strong style="font-size:15px;" data-i18n="lblContrast">High-Contrast Glare Filter</strong>
           <div class="row-sub" data-i18n="lblContrastSub">Sharpens glossy wrappers before reading</div>
@@ -1005,32 +965,20 @@
         </label>
       </div>
 
-      <div class="row-nowrap" style="margin-bottom:8px;">
-        <button type="button" id="btn-live-ocr" class="btn" onclick="toggleLiveOcrCamera()" data-i18n="btnLiveCam">📹 Start Live Label Cam</button>
-        <button type="button" class="btn btn-secondary btn-sm" style="padding:13px 14px; border-radius:13px;" onclick="document.getElementById('gallery-file').click()" data-i18n="btnGallery">🖼️ Image</button>
-      </div>
-      <input type="file" id="gallery-file" accept="image/*" style="display:none;" onchange="handleOcrImage(event)" />
-
-      <!-- Live camera HUD (shown during live camera or active simulation session) -->
+      <!-- Live camera HUD (full-frame with torch + instant trigger lock) -->
       <div id="live-cam-shell" class="live-cam-shell">
         <video id="live-ocr-video" autoplay playsinline muted></video>
-        <div class="ocr-crop-guide" aria-hidden="true"></div>
         <div class="live-cam-hud">
           <div class="live-status-wrap">
             <span id="live-dot" class="live-dot"></span>
             <span id="live-ocr-status">Live camera scanning...</span>
           </div>
           <div class="live-hud-btns">
-            <button type="button" id="btn-lock-ocr" class="btn btn-tinted btn-sm" onclick="toggleLockLiveOcr()" data-i18n="btnLockOcr">🔒 Lock Text</button>
+            <button type="button" id="btn-torch-ocr" class="btn btn-secondary btn-sm" style="display:none;" onclick="toggleLiveTorch()" data-i18n="btnTorch">🔦 Flash</button>
+            <button type="button" id="btn-lock-ocr" class="btn btn-tinted btn-sm" onclick="toggleLockLiveOcr()" data-i18n="btnLockOcr">🔒 Lock</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="stopLiveOcrCamera()" data-i18n="btnStopShort">⏹ Stop</button>
           </div>
         </div>
-      </div>
-
-      <!-- Subtle iOS Preview Pill for testing 3x repeated-read auto-lock -->
-      <div class="sim-bar">
-        <span class="streak-pill" id="repeat-streak-badge">Repeat reads: 0 / 3</span>
-        <button type="button" id="btn-sim-repeat" class="btn btn-tinted btn-sm" onclick="simulateRepeatedOcrRead()" data-i18n="btnSimRepeat">🔁 Test 3× Auto-Lock</button>
       </div>
 
       <div id="ocr-progress" class="progress-wrap">
@@ -1041,7 +989,7 @@
       <canvas id="ocr-canvas" style="display:none;"></canvas>
 
       <div style="margin-top:12px;">
-        <textarea id="ingredient-input" dir="auto" data-i18n-placeholder="ocrPlaceholder" placeholder="Live OCR text appears here—or paste/edit ingredients in English or Arabic..."></textarea>
+        <textarea id="ingredient-input" dir="auto" data-i18n-placeholder="ocrPlaceholder" placeholder="Scanned or pasted ingredients appear here—or type/edit manually..."></textarea>
       </div>
       <div class="row-nowrap" style="margin-top:12px;">
         <button type="button" class="btn" onclick="analyzeTypedText()" data-i18n="btnAnalyze">Analyze Ingredients</button>
@@ -1049,6 +997,7 @@
       </div>
       <div id="ocr-result"></div>
     </div>
+    <p class="ios-section-footer" data-i18n="ocrPhoneTip">Pro tip: On iPhone or Android, you can also point your regular Camera app at any tiny label, tap the text icon (Live Text / Lens) to copy it, then tap <strong>Paste &amp; Check</strong> here.</p>
   </section>
 
   <!-- TAB 3: MEDICINES GUIDE -->
@@ -1283,26 +1232,29 @@ const I18N = {
     btnStopShort: '⏹ Stop',
     barcodePlaceholder: 'Or type barcode digits (e.g., 622...)',
     btnCheck: 'Check',
-    barcodeTip: 'Tip: Many local Egyptian products don\'t have online ingredient lists yet. If a barcode has no ingredients, tap <strong>Label Cam</strong> to read the back label continuously.',
-    secOcr: 'Live Label OCR',
-    ocrHeading: 'Live Label Reader & Text Check',
-    ocrSub: 'Crops and upscales small ingredient text inside the dashed frame for sharper OCR, then auto-locks after 3 matching reads.',
+    barcodeTip: 'Tip: Many local Egyptian products don\'t have online ingredient lists yet. If a barcode has no ingredients, tap <strong>Label Cam</strong> to snap or paste the back label.',
+    secOcr: 'Easy Label Reader',
+    ocrHeading: 'Snap, Paste, or Live-Scan Label',
+    ocrSub: 'Use <strong>Snap Label Photo</strong> for crisp autofocus on tiny print, <strong>Paste &amp; Check</strong> from iPhone Live Text / Google Lens, or hands-free Live Cam.',
+    btnSnapCam: '📸 Snap Label Photo (Best for Small Print)',
+    btnPasteCheck: '📋 Paste & Check',
+    btnLiveCam: '📹 Live Cam',
+    btnStopLiveCam: '⏹ Stop Cam',
+    btnTorch: '🔦 Flash',
+    btnGallery: '🖼️ Choose Photo from Gallery',
     optEngAraShort: 'EN + AR (Egypt)',
     optEngShort: 'English',
     optAraShort: 'Arabic',
     lblContrast: 'High-Contrast Glare Filter',
     lblContrastSub: 'Sharpens glossy wrappers before reading',
-    btnLiveCam: '📹 Start Live Label Cam',
-    btnStopLiveCam: '⏹ Stop Live Cam',
-    btnLockOcr: '🔒 Lock Text',
-    btnUnlockOcr: '🔓 Resume Scan',
+    btnLockOcr: '🔒 Lock',
+    btnUnlockOcr: '🔓 Resume',
     statusLocked: 'Text locked — won\'t overwrite while you check.',
-    statusAutoLocked: 'Auto-locked — same label read 3×; tap Resume Scan if needed.',
-    btnSimRepeat: '🔁 Test 3× Auto-Lock',
-    btnGallery: '🖼️ Image',
-    ocrPlaceholder: 'Live OCR text appears here—or paste/edit ingredients in English or Arabic...',
+    statusAutoLocked: 'Auto-locked — tap Resume to scan another item.',
+    ocrPlaceholder: 'Scanned or pasted ingredients appear here—or type/edit manually...',
     btnAnalyze: 'Analyze Ingredients',
     btnClear: 'Clear',
+    ocrPhoneTip: 'Pro tip: On iPhone or Android, you can also point your regular Camera app at any tiny label, tap the text icon (Live Text / Lens) to copy it, then tap <strong>Paste &amp; Check</strong> here.',
     secMeds: 'Pharmacy & Medications',
     medHeading: 'Medicines & Pharmacy Guide',
     medSub: 'Search by active ingredient or common Egyptian brand name (e.g., Septrin, Uvamin, Panadol, Brufen, Aspocid).',
@@ -1363,26 +1315,29 @@ const I18N = {
     btnStopShort: '⏹ إيقاف',
     barcodePlaceholder: 'أو اكتب أرقام الباركود (مثل 622...)',
     btnCheck: 'فحص',
-    barcodeTip: 'نصيحة: كثير من المنتجات المصرية المحلية لا تحتوي على مكونات أونلاين بعد. إذا لم تظهر المكونات، اضغط على <strong>كاميرا النص</strong> لقراءة الملصق باستمرار.',
-    secOcr: 'قارئ الملصقات الحي',
-    ocrHeading: 'قراءة الملصقات بالكاميرا الحية وفحص النص',
-    ocrSub: 'يقص ويكبّر المكونات الصغيرة داخل الإطار المتقطع لوضوح أعلى، ثم يُقفل تلقائياً بعد 3 قراءات متطابقة.',
+    barcodeTip: 'نصيحة: كثير من المنتجات المصرية المحلية لا تحتوي على مكونات أونلاين بعد. إذا لم تظهر المكونات، اضغط على <strong>كاميرا النص</strong> لتصوير أو لصق المكونات.',
+    secOcr: 'قارئ الملصقات السهل',
+    ocrHeading: 'تصوير أو لصق أو مسح المكونات',
+    ocrSub: 'استخدم <strong>تصوير الملصق</strong> لأفضل تركيز على الخط الصغير، أو <strong>لصق وفحص</strong> من كاميرا الهاتف مباشرة، أو الكاميرا الحية.',
+    btnSnapCam: '📸 تصوير الملصق (الأفضل للخط الصغير)',
+    btnPasteCheck: '📋 لصق وفحص',
+    btnLiveCam: '📹 كاميرا حية',
+    btnStopLiveCam: '⏹ إيقاف الكاميرا',
+    btnTorch: '🔦 فلاش',
+    btnGallery: '🖼️ اختيار صورة من المعرض',
     optEngAraShort: 'عربي + إنجليزي',
     optEngShort: 'إنجليزي',
     optAraShort: 'عربي',
     lblContrast: 'فلتر التباين العالي',
     lblContrastSub: 'يوضح الكتابة على الأغلفة اللامعة',
-    btnLiveCam: '📹 تشغيل كاميرا الملصقات',
-    btnStopLiveCam: '⏹ إيقاف الكاميرا الحية',
-    btnLockOcr: '🔒 تثبيت النص',
-    btnUnlockOcr: '🔓 استئناف المسح',
+    btnLockOcr: '🔒 تثبيت',
+    btnUnlockOcr: '🔓 استئناف',
     statusLocked: 'تم تثبيت النص — لن يتم استبداله أثناء المراجعة.',
-    statusAutoLocked: 'تم القفل تلقائياً بعد 3 قراءات متطابقة؛ اضغط استئناف المسح عند الحاجة.',
-    btnSimRepeat: '🔁 اختبار القفل (3×)',
-    btnGallery: '🖼️ صورة',
-    ocrPlaceholder: 'سيظهر النص المقروء هنا تلقائياً — أو الصق/عدّل المكونات بالعربي أو الإنجليزي...',
+    statusAutoLocked: 'تم القفل تلقائياً — اضغط استئناف لمسح منتج آخر.',
+    ocrPlaceholder: 'سيظهر النص المقروء أو الملصق هنا — أو اكتب/عدّل يدوياً...',
     btnAnalyze: 'تحليل المكونات',
     btnClear: 'مسح',
+    ocrPhoneTip: 'نصيحة سريعة: يمكنك أيضاً توجيه كاميرا هاتفك العادية لأي ملصق صغير ونسخ النص مباشرة، ثم الضغط على <strong>لصق وفحص</strong> هنا.',
     secMeds: 'الصيدلية والأدوية',
     medHeading: 'دليل الأدوية والصيدلية',
     medSub: 'ابحث بالمادة الفعالة أو الاسم التجاري في مصر (مثل: سيبترين، يوفامين، بنادول، بروفين، أسبوسيد).',
@@ -1500,7 +1455,6 @@ function applyLanguage() {
     emergUl.innerHTML = EMERG_ITEMS[state.lang].map(item => `<li>${item}</li>`).join('');
   }
 
-  updateRepeatStreakBadge();
   syncLockButtonUi();
   renderMedicines();
   renderFoods();
@@ -1996,9 +1950,7 @@ let liveRepeatStreak = 0;
 let liveLastNormalized = '';
 let liveOcrWorker = null;
 let liveOcrWorkerLang = '';
-
-// Small-text ROI (matches .ocr-crop-guide: 88% width x 52% height centered vertically)
-const SMALL_TEXT_ROI = { x: 0.06, y: 0.24, w: 0.88, h: 0.52 };
+let liveTorchOn = false;
 
 function setOcrLang(lang, btn) {
   selectedOcrLang = lang;
@@ -2017,53 +1969,6 @@ function applyTheme() {
   document.body.classList.toggle('ios-light', isLight);
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) btn.textContent = isLight ? '🌙' : '☀️';
-}
-
-function updateRepeatStreakBadge() {
-  const badge = document.getElementById('repeat-streak-badge');
-  if (!badge) return;
-  const shown = Math.min(liveRepeatStreak, 3);
-  badge.textContent = state.lang === 'ar'
-    ? `قراءات متكررة: ${shown} / 3`
-    : `Repeat reads: ${shown} / 3`;
-}
-
-function simulateRepeatedOcrRead() {
-  const isAr = state.lang === 'ar';
-  const box = document.getElementById('ingredient-input');
-  const shell = document.getElementById('live-cam-shell');
-  const sampleText = box && box.value.trim()
-    ? box.value.trim()
-    : (isAr ? 'مكونات: دقيق قمح، زيت نباتي، فول مدمس' : 'Ingredients: Wheat flour, vegetable oil, fava beans');
-
-  if (box && !box.value.trim()) {
-    box.value = sampleText;
-  }
-  if (shell) shell.classList.add('active');
-
-  const normCurr = normalizeOcrForRepeat(sampleText);
-  if (liveLastNormalized && ocrTextSimilarity(normCurr, liveLastNormalized) >= 0.85) {
-    liveRepeatStreak += 1;
-  } else {
-    liveRepeatStreak = 1;
-    liveLastNormalized = normCurr;
-  }
-
-  const evaluation = evaluateIngredients(sampleText);
-  document.getElementById('ocr-result').innerHTML = renderVerdictHTML(
-    isAr ? 'محاكاة قراءة الملصق' : 'Simulated Label Read',
-    '',
-    evaluation,
-    sampleText
-  );
-
-  if (liveRepeatStreak >= 3) {
-    liveOcrLocked = true;
-    liveOcrAutoLocked = true;
-  }
-
-  updateRepeatStreakBadge();
-  syncLockButtonUi();
 }
 
 function normalizeOcrForRepeat(str) {
@@ -2115,8 +2020,42 @@ function toggleLockLiveOcr() {
     liveRepeatStreak = 0;
     liveLastNormalized = '';
   }
-  updateRepeatStreakBadge();
   syncLockButtonUi();
+}
+
+async function toggleLiveTorch() {
+  if (!liveStream) return;
+  const track = liveStream.getVideoTracks()[0];
+  if (!track) return;
+  try {
+    liveTorchOn = !liveTorchOn;
+    await track.applyConstraints({ advanced: [{ torch: liveTorchOn }] });
+    const btn = document.getElementById('btn-torch-ocr');
+    if (btn) btn.style.opacity = liveTorchOn ? '1' : '0.75';
+  } catch (e) {
+    liveTorchOn = false;
+  }
+}
+
+async function pasteAndAnalyzeClipboard() {
+  const isAr = state.lang === 'ar';
+  const box = document.getElementById('ingredient-input');
+  const out = document.getElementById('ocr-result');
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      throw new Error('Clipboard API unavailable');
+    }
+    const text = (await navigator.clipboard.readText() || '').trim();
+    if (!text) {
+      out.innerHTML = `<p class="small-note" style="color:var(--red-text);">${isAr ? 'الحافظة فارغة — انسخ المكونات من كاميرا الهاتف أولاً.' : 'Clipboard is empty — copy the ingredient text from your camera app first.'}</p>`;
+      return;
+    }
+    box.value = text;
+    analyzeTypedText(isAr ? 'نص من الحافظة' : 'Clipboard Text Check');
+  } catch (err) {
+    box.focus();
+    out.innerHTML = `<p class="small-note" style="color:var(--yellow-text);">${isAr ? 'اضغط مطولاً داخل مربع النص واختر "لصق"، ثم اضغط تحليل المكونات.' : 'Tap and hold inside the text box above, tap Paste, then tap Analyze Ingredients.'}</p>`;
+  }
 }
 
 function switchTab(tabName) {
@@ -2308,14 +2247,14 @@ async function lookupBarcode(rawCode) {
   } else {
     const title = isAr ? '🔎 الباركود غير مسجل في قاعدة البيانات بعد' : '🔎 Barcode Not in Online Database';
     const msg = isAr
-      ? (rateLimited ? 'قاعدة البيانات مزدحمة حالياً. انتظر ثوانٍ أو افتح كاميرا الملصقات.' : `الباركود ${escapeHtml(code)} غير مسجل في Open Food Facts بعد.`)
-      : (rateLimited ? 'Database is busy right now (rate limit). Please wait a few seconds or open Label Cam.' : `Barcode ${escapeHtml(code)} was not found in Open Food Facts yet.`);
-    const btnTxt = isAr ? '📹 فتح كاميرا الملصقات' : '📹 Open Live Label Cam';
+      ? (rateLimited ? 'قاعدة البيانات مزدحمة حالياً. انتظر ثوانٍ أو صوّر الملصق.' : `الباركود ${escapeHtml(code)} غير مسجل في Open Food Facts بعد.`)
+      : (rateLimited ? 'Database is busy right now (rate limit). Please wait a few seconds or snap the label.' : `Barcode ${escapeHtml(code)} was not found in Open Food Facts yet.`);
+    const btnTxt = isAr ? '📸 تصوير الملصق الآن' : '📸 Snap Label Photo';
     resultDiv.innerHTML = `
       <div class="verdict-box verdict-yellow">
         <div class="verdict-title">${title}</div>
         <p style="font-size:14px; margin:6px 0 10px;">${msg}</p>
-        <button type="button" class="btn" onclick="switchTab('ocr'); setTimeout(startLiveOcrCamera, 120);">${btnTxt}</button>
+        <button type="button" class="btn" onclick="switchTab('ocr'); document.getElementById('snap-camera-file').click();">${btnTxt}</button>
       </div>
     `;
   }
@@ -2341,8 +2280,8 @@ function displayBarcodeProduct(code, p, fromCache) {
         <div class="verdict-title">${isAr ? '⚠️ المنتج موجود ولكن المكونات غير مسجلة' : '⚠️ Product Found, But Ingredients Are Missing'}</div>
         <div style="font-weight:700; margin-bottom:4px;">${escapeHtml(name)}</div>
         <div style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">${escapeHtml(brand)}</div>
-        <p style="font-size:14px; margin:0 0 10px;">${isAr ? 'افتح كاميرا الملصقات لقراءة ظهر العبوة مباشرة.' : 'Open Label Cam to read the back of the package continuously.'}</p>
-        <button type="button" class="btn" onclick="switchTab('ocr'); setTimeout(startLiveOcrCamera, 120);">${isAr ? '📹 تشغيل كاميرا الملصقات' : '📹 Start Live Label Cam'}</button>
+        <p style="font-size:14px; margin:0 0 10px;">${isAr ? 'صوّر ظهر العبوة لقراءة المكونات فوراً.' : 'Snap a quick photo of the back label to check ingredients.'}</p>
+        <button type="button" class="btn" onclick="switchTab('ocr'); document.getElementById('snap-camera-file').click();">${isAr ? '📸 تصوير الملصق' : '📸 Snap Label Photo'}</button>
       </div>
     `;
     return;
@@ -2357,7 +2296,7 @@ function displayBarcodeProduct(code, p, fromCache) {
   addHistory(name, evaluation.level, isAr ? 'باركود' : 'Barcode');
 }
 
-// LIVE CONTINUOUS LABEL CAMERA OCR (SMALL-TEXT CROPPED + UPSCALED + CONTRAST)
+// FULL-FRAME HANDS-FREE LIVE CAMERA OCR (WITH TORCH + INSTANT TRIGGER LOCK)
 async function toggleLiveOcrCamera() {
   if (liveStream) {
     await stopLiveOcrCamera();
@@ -2373,7 +2312,7 @@ async function ensureLiveOcrWorker(lang) {
     liveOcrWorker = null;
   }
   const worker = await Tesseract.createWorker(lang, 1);
-  const psm = (Tesseract && Tesseract.PSM && Tesseract.PSM.SINGLE_BLOCK) || '6';
+  const psm = (Tesseract && Tesseract.PSM && Tesseract.PSM.SPARSE_TEXT) || '11';
   await worker.setParameters({
     tessedit_pageseg_mode: psm,
     preserve_interword_spaces: '1'
@@ -2383,34 +2322,28 @@ async function ensureLiveOcrWorker(lang) {
   return liveOcrWorker;
 }
 
-function renderCroppedSmallTextCanvas(sourceEl, srcW, srcH, highContrast, roi = SMALL_TEXT_ROI) {
-  const sx = Math.max(0, Math.floor(srcW * roi.x));
-  const sy = Math.max(0, Math.floor(srcH * roi.y));
-  const sw = Math.max(1, Math.min(srcW - sx, Math.floor(srcW * roi.w)));
-  const sh = Math.max(1, Math.min(srcH - sy, Math.floor(srcH * roi.h)));
-
-  // Target ~1600px width so small ingredient characters gain taller pixel strokes
-  const targetWidth = 1600;
-  const scale = Math.min(3.5, Math.max(1.4, targetWidth / sw));
+function renderEnhancedCanvas(sourceEl, srcW, srcH, highContrast) {
+  const targetWidth = 1800;
+  const scale = Math.min(2.5, Math.max(1.0, targetWidth / Math.max(1, srcW)));
 
   const canvas = document.getElementById('ocr-canvas');
-  canvas.width = Math.max(1, Math.round(sw * scale));
-  canvas.height = Math.max(1, Math.round(sh * scale));
+  canvas.width = Math.max(1, Math.round(srcW * scale));
+  canvas.height = Math.max(1, Math.round(srcH * scale));
 
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sourceEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(sourceEl, 0, 0, canvas.width, canvas.height);
   ctx.restore();
 
   if (highContrast) {
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = imgData.data;
-    const contrastFactor = 1.65;
+    const contrastFactor = 1.4;
     for (let i = 0; i < d.length; i += 4) {
       const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const contrasted = Math.min(255, Math.max(0, (gray - 128) * contrastFactor + 132));
+      const contrasted = Math.min(255, Math.max(0, (gray - 128) * contrastFactor + 128));
       d[i] = d[i + 1] = d[i + 2] = contrasted;
     }
     ctx.putImageData(imgData, 0, 0);
@@ -2424,6 +2357,7 @@ async function startLiveOcrCamera() {
   const shell = document.getElementById('live-cam-shell');
   const video = document.getElementById('live-ocr-video');
   const btn = document.getElementById('btn-live-ocr');
+  const torchBtn = document.getElementById('btn-torch-ocr');
   const hudStatus = document.getElementById('live-ocr-status');
   const dot = document.getElementById('live-dot');
 
@@ -2433,32 +2367,39 @@ async function startLiveOcrCamera() {
       video: {
         facingMode: { ideal: 'environment' },
         width: { ideal: 1920 },
-        height: { ideal: 1080 }
+        height: { ideal: 1080 },
+        focusMode: { ideal: 'continuous' }
       },
       audio: false
     });
     video.srcObject = liveStream;
     await video.play();
 
+    // Show torch button if device supports hardware flash
+    const track = liveStream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    if (torchBtn) {
+      torchBtn.style.display = caps.torch ? 'inline-flex' : 'none';
+    }
+
     liveOcrLocked = false;
     liveOcrAutoLocked = false;
     liveRepeatStreak = 0;
     liveLastNormalized = '';
-    updateRepeatStreakBadge();
     shell.classList.add('active');
     dot.classList.remove('paused', 'locked');
     syncLockButtonUi();
-    btn.textContent = isAr ? '⏹ إيقاف الكاميرا الحية' : '⏹ Stop Live Cam';
-    hudStatus.textContent = isAr ? 'ضع المكونات الصغيرة داخل الإطار المتقطع...' : 'Align small ingredient text inside frame...';
+    btn.textContent = isAr ? '⏹ إيقاف الكاميرا' : '⏹ Stop Cam';
+    hudStatus.textContent = isAr ? 'وجّه الكاميرا نحو المكونات...' : 'Point camera at ingredients...';
 
     await ensureLiveOcrWorker(selectedOcrLang);
 
-    liveOcrTimer = setInterval(captureAndScanLiveFrame, 1200);
+    liveOcrTimer = setInterval(captureAndScanLiveFrame, 1100);
   } catch (err) {
     shell.classList.remove('active');
     const msg = isAr
-      ? `تعذر تشغيل الكاميرا الحية (${escapeHtml(err.message || err)}). يمكنك اختيار صورة جاهزة أو لصق النص.`
-      : `Could not start live camera (${escapeHtml(err.message || err)}). You can pick an image or paste text below.`;
+      ? `تعذر تشغيل الكاميرا الحية (${escapeHtml(err.message || err)}). استخدم زر "تصوير الملصق" بالأعلى.`
+      : `Could not start live camera (${escapeHtml(err.message || err)}). Use "Snap Label Photo" above instead.`;
     document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--red-text);">${msg}</p>`;
   }
 }
@@ -2474,62 +2415,59 @@ async function captureAndScanLiveFrame() {
 
   liveOcrBusy = true;
   dot.classList.remove('paused');
-  hudStatus.textContent = isAr ? 'جاري تكبير وقراءة النص الصغير...' : 'Upscaling & reading small text...';
+  hudStatus.textContent = isAr ? 'جاري قراءة الملصق...' : 'Reading label...';
 
   try {
     const worker = await ensureLiveOcrWorker(selectedOcrLang);
     const highContrast = document.getElementById('ocr-glare').checked;
-    const processedCanvas = renderCroppedSmallTextCanvas(
+    const processedCanvas = renderEnhancedCanvas(
       video,
       video.videoWidth,
       video.videoHeight,
-      highContrast,
-      SMALL_TEXT_ROI
+      highContrast
     );
 
     const { data: { text } } = await worker.recognize(processedCanvas);
     const cleaned = (text || '').replace(/\s+/g, ' ').trim();
 
-    if (cleaned.length >= 3 && !liveOcrLocked) {
+    if (cleaned.length >= 4 && !liveOcrLocked) {
       const normCurr = normalizeOcrForRepeat(cleaned);
       const sim = ocrTextSimilarity(normCurr, liveLastNormalized);
-      if (liveLastNormalized && sim >= 0.85) {
+      if (liveLastNormalized && sim >= 0.70) {
         liveRepeatStreak += 1;
       } else {
         liveRepeatStreak = 1;
         liveLastNormalized = normCurr;
       }
 
-      if (normCurr.length > liveLastNormalized.length && sim >= 0.7) {
+      if (normCurr.length > liveLastNormalized.length && sim >= 0.65) {
         liveLastNormalized = normCurr;
       }
 
-      updateRepeatStreakBadge();
       document.getElementById('ingredient-input').value = cleaned;
       const evaluation = evaluateIngredients(cleaned);
       document.getElementById('ocr-result').innerHTML = renderVerdictHTML(
-        isAr ? 'قراءة حية مستمرة من الكاميرا' : 'Live Camera Readout',
+        isAr ? 'قراءة الكاميرا' : 'Live Camera Readout',
         '',
         evaluation,
         cleaned
       );
 
-      if (liveRepeatStreak >= 3) {
+      // Auto-lock immediately if a Red/Yellow trigger is found, or after 2 matching reads
+      if (evaluation.level === 'red' || evaluation.level === 'yellow' || liveRepeatStreak >= 2) {
         liveOcrLocked = true;
         liveOcrAutoLocked = true;
         syncLockButtonUi();
       } else {
-        hudStatus.textContent = isAr
-          ? `ثبّت اليد (${liveRepeatStreak}/3 قراءات متطابقة)...`
-          : `Hold steady (${liveRepeatStreak}/3 matching reads)...`;
+        hudStatus.textContent = isAr ? 'تم التقاط النص — جاري التأكيد...' : 'Text captured — confirming...';
       }
     } else {
       dot.classList.add('paused');
-      hudStatus.textContent = isAr ? 'قرّب النص الصغير داخل الإطار...' : 'Move closer or align small text in box...';
+      hudStatus.textContent = isAr ? 'جاري البحث عن النص...' : 'Scanning for text...';
     }
   } catch (e) {
     dot.classList.add('paused');
-    hudStatus.textContent = isAr ? 'جاري إعادة المحاولة...' : 'Retrying frame...';
+    hudStatus.textContent = isAr ? 'جاري إعادة المحاولة...' : 'Retrying...';
   } finally {
     liveOcrBusy = false;
   }
@@ -2548,23 +2486,23 @@ async function stopLiveOcrCamera() {
   const video = document.getElementById('live-ocr-video');
   if (video) video.srcObject = null;
 
+  liveTorchOn = false;
   liveOcrLocked = false;
   liveOcrAutoLocked = false;
   liveRepeatStreak = 0;
   liveLastNormalized = '';
-  updateRepeatStreakBadge();
   syncLockButtonUi();
   document.getElementById('live-cam-shell').classList.remove('active');
-  document.getElementById('btn-live-ocr').textContent = isAr ? '📹 تشغيل كاميرا الملصقات' : '📹 Start Live Label Cam';
+  document.getElementById('btn-live-ocr').textContent = isAr ? '📹 كاميرا حية' : '📹 Live Cam';
 
   const txt = document.getElementById('ingredient-input').value.trim();
   if (txt) {
     const evaluation = evaluateIngredients(txt);
-    addHistory(txt.slice(0, 36) + (txt.length > 36 ? '...' : ''), evaluation.level, isAr ? 'كاميرا النص' : 'Live Label Cam');
+    addHistory(txt.slice(0, 36) + (txt.length > 36 ? '...' : ''), evaluation.level, isAr ? 'كاميرا النص' : 'Label Cam');
   }
 }
 
-// SINGLE IMAGE / GALLERY OCR (UPSCALES SMALL TEXT TOO)
+// SINGLE PHOTO / NATIVE CAMERA SNAP OCR
 async function handleOcrImage(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -2574,23 +2512,23 @@ async function handleOcrImage(event) {
   const statusEl = document.getElementById('ocr-status');
   const fillEl = document.getElementById('ocr-fill');
   progressWrap.style.display = 'block';
-  statusEl.textContent = isAr ? 'جاري تجهيز وتكبير الصورة...' : 'Upscaling & preparing image...';
-  fillEl.style.width = '15%';
+  statusEl.textContent = isAr ? 'جاري تحسين وضوح الصورة...' : 'Enhancing photo clarity...';
+  fillEl.style.width = '20%';
 
   try {
     const imgDataUrl = await preprocessImage(file, document.getElementById('ocr-glare').checked);
     const worker = await ensureLiveOcrWorker(selectedOcrLang);
     fillEl.style.width = '65%';
-    statusEl.textContent = isAr ? 'جاري قراءة النص...' : 'Reading text...';
+    statusEl.textContent = isAr ? 'جاري قراءة المكونات...' : 'Reading ingredients...';
 
     const { data: { text } } = await worker.recognize(imgDataUrl);
     progressWrap.style.display = 'none';
-    const cleaned = (text || '').trim();
+    const cleaned = (text || '').replace(/\s+/g, ' ').trim();
     document.getElementById('ingredient-input').value = cleaned;
     if (cleaned) {
-      analyzeTypedText(isAr ? 'فحص صورة الملصق' : 'Image Label Check');
+      analyzeTypedText(isAr ? 'صورة الملصق' : 'Label Photo Check');
     } else {
-      document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--red-text);">${isAr ? 'لم يتم اكتشاف نص واضح في الصورة. جرب كاميرا الملصقات الحية.' : 'No readable text detected in this image. Try Live Label Cam for continuous reading.'}</p>`;
+      document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--red-text);">${isAr ? 'لم يتم اكتشاف نص واضح. جرب الاقتراب أكثر أو استخدام كاميرا الهاتف العادية ولصق النص.' : 'No readable text detected. Try snapping closer or copying the text with your phone camera and tapping Paste & Check.'}</p>`;
     }
   } catch (err) {
     progressWrap.style.display = 'none';
@@ -2609,8 +2547,8 @@ function preprocessImage(file, highContrast) {
       img.onload = () => {
         const srcW = img.naturalWidth || img.width;
         const srcH = img.naturalHeight || img.height;
-        const targetWidth = 1800;
-        const scale = Math.min(3.5, Math.max(1.0, targetWidth / Math.max(1, srcW)));
+        const maxW = 2200;
+        const scale = srcW > maxW ? maxW / srcW : (srcW < 1200 ? Math.min(2.5, 1600 / Math.max(1, srcW)) : 1);
         const w = Math.round(srcW * scale);
         const h = Math.round(srcH * scale);
         const canvas = document.getElementById('ocr-canvas');
@@ -2626,10 +2564,10 @@ function preprocessImage(file, highContrast) {
         if (highContrast) {
           const imageData = ctx.getImageData(0, 0, w, h);
           const d = imageData.data;
-          const contrastFactor = 1.65;
+          const contrastFactor = 1.4;
           for (let i = 0; i < d.length; i += 4) {
             const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            const contrasted = Math.min(255, Math.max(0, (gray - 128) * contrastFactor + 132));
+            const contrasted = Math.min(255, Math.max(0, (gray - 128) * contrastFactor + 128));
             d[i] = d[i + 1] = d[i + 2] = contrasted;
           }
           ctx.putImageData(imageData, 0, 0);
@@ -2648,7 +2586,7 @@ function analyzeTypedText(sourceLabel) {
   const txt = document.getElementById('ingredient-input').value.trim();
   const out = document.getElementById('ocr-result');
   if (!txt) {
-    out.innerHTML = `<p class="small-note" style="color:var(--red-text);">${isAr ? 'يرجى تشغيل كاميرا الملصقات أو كتابة المكونات أولاً.' : 'Please start Live Label Cam or paste ingredients first.'}</p>`;
+    out.innerHTML = `<p class="small-note" style="color:var(--red-text);">${isAr ? 'يرجى تصوير الملصق أو لصق المكونات أولاً.' : 'Please snap a label photo or paste ingredients first.'}</p>`;
     return;
   }
   const evaluation = evaluateIngredients(txt);
@@ -2676,7 +2614,7 @@ function renderMedicines() {
   });
 
   if (!items.length) {
-    list.innerHTML = `<p class="small-note">${isAr ? 'لم يتم العثور على دواء مطابق. جرب كاميرا النص أو اسأل الصيدلي.' : 'No matching medicines found in quick guide. Try Live Label Cam or ask your pharmacist.'}</p>`;
+    list.innerHTML = `<p class="small-note">${isAr ? 'لم يتم العثور على دواء مطابق. جرب تصوير النشرة أو اسأل الصيدلي.' : 'No matching medicines found in quick guide. Try snapping the leaflet or ask your pharmacist.'}</p>`;
     return;
   }
 
