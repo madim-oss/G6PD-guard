@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="G6PD Guard" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>G6PD Guard — Personal Food & Medicine Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-2: #273549;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #38bdf8;
+    --primary-dark: #0284c7;
+    --red-bg: rgba(239, 68, 68, 0.16);
+    --red-border: #ef4444;
+    --red-text: #fca5a5;
+    --yellow-bg: rgba(245, 158, 11, 0.16);
+    --yellow-border: #f59e0b;
+    --yellow-text: #fcd34d;
+    --green-bg: rgba(34, 197, 94, 0.16);
+    --green-border: #22c55e;
+    --green-text: #86efac;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 40px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+  .header-top {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-level {
+    font-size: 0.72rem;
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--primary);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .header-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .btn-emergency {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-install {
+    background: var(--card-2);
+    color: var(--primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  nav.tabs {
+    max-width: 720px;
+    margin: 10px auto 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  nav.tabs button {
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  nav.tabs button.active {
+    background: var(--primary);
+    color: #0f172a;
+    border-color: var(--primary);
+  }
+  main {
+    max-width: 720px;
+    margin: 14px auto 0;
+    padding: 0 14px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 1.02rem;
+  }
+  .subtext {
+    margin: 0 0 12px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--primary);
+    color: #0f172a;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 15px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+  }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.2);
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+  }
+  .btn-sm {
+    padding: 7px 11px;
+    font-size: 0.8rem;
+    width: auto;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input[type="text"], textarea, select {
+    width: 100%;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 0.92rem;
+    font-family: inherit;
+  }
+  textarea { min-height: 92px; resize: vertical; }
+  #reader {
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+    background: #000;
+  }
+  .verdict-box {
+    border-radius: 14px;
+    padding: 15px;
+    margin-top: 14px;
+    border: 2px solid;
+  }
+  .verdict-red { background: var(--red-bg); border-color: var(--red-border); }
+  .verdict-yellow { background: var(--yellow-bg); border-color: var(--yellow-border); }
+  .verdict-green { background: var(--green-bg); border-color: var(--green-border); }
+  .verdict-title {
+    font-size: 1.08rem;
+    font-weight: 800;
+    margin: 0 0 6px;
+  }
+  .verdict-red .verdict-title { color: var(--red-text); }
+  .verdict-yellow .verdict-title { color: var(--yellow-text); }
+  .verdict-green .verdict-title { color: var(--green-text); }
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .tag {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .tag-red { background: rgba(239, 68, 68, 0.25); color: #fecaca; border: 1px solid #ef4444; }
+  .tag-yellow { background: rgba(245, 158, 11, 0.25); color: #fde68a; border: 1px solid #f59e0b; }
+  .tag-green { background: rgba(34, 197, 94, 0.22); color: #bbf7d0; border: 1px solid #22c55e; }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .pill {
+    background: #0f172a;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: #0f172a;
+    border-color: var(--primary);
+  }
+  .guide-item {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    border-radius: 10px;
+    padding: 11px 12px;
+    margin-bottom: 9px;
+  }
+  .guide-item.avoid { border-left-color: #ef4444; }
+  .guide-item.caution { border-left-color: #f59e0b; }
+  .guide-item.safe { border-left-color: #22c55e; }
+  .guide-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .guide-item-title { font-weight: 800; font-size: 0.94rem; }
+  .guide-item-cat { font-size: 0.74rem; color: var(--muted); }
+  .guide-item-desc { font-size: 0.83rem; color: #cbd5e1; line-height: 1.4; margin: 4px 0 0; }
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--primary);
+    flex-shrink: 0;
+  }
+  .progress-wrap {
+    margin-top: 10px;
+    background: #0f172a;
+    border-radius: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    display: none;
+  }
+  .progress-bar {
+    height: 8px;
+    background: var(--card-2);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--primary);
+    transition: width 0.2s;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.82);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-width: 540px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 18px;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 7px;
+    font-size: 0.84rem;
+  }
+  .small-note {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 8px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <h1>🛡️ G6PD Guard <span class="badge-level">Level 2.9</span></h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn-install" onclick="openInstallModal()">📲 Install App</button>
+      <button class="btn-emergency" onclick="openEmergencyModal()">🚨 Emergency</button>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="active" data-tab="barcode" onclick="switchTab('barcode')">📷 Barcode</button>
+    <button data-tab="ocr" onclick="switchTab('ocr')">🔍 Photo/Text</button>
+    <button data-tab="medicines" onclick="switchTab('medicines')">💊 Medicines</button>
+    <button data-tab="foods" onclick="switchTab('foods')">🥗 Food Guide</button>
+    <button data-tab="rules" onclick="switchTab('rules')">⚙️ My Rules</button>
+  </nav>
+</header>
+
+<main>
+  <!-- TAB 1: BARCODE SCANNER -->
+  <section id="tab-barcode" class="panel active">
+    <div class="card">
+      <h2>Scan Product Barcode</h2>
+      <p class="subtext">Checks Egypt &amp; Global Open Food Facts databases with automatic 7-day offline caching.</p>
+      <div class="row" style="margin-bottom:10px;">
+        <button id="btn-start-cam" class="btn" onclick="startBarcodeScanner()">📷 Open Camera Scanner</button>
+        <button id="btn-stop-cam" class="btn btn-secondary" style="display:none;" onclick="stopBarcodeScanner()">⏹ Stop Camera</button>
+      </div>
+      <div id="reader"></div>
+      <div class="row" style="margin-top:12px;">
+        <input type="text" id="manual-barcode" inputmode="numeric" placeholder="Or type barcode digits (e.g., 622...)" onkeydown="if(event.key==='Enter') lookupManualBarcode()" />
+        <button class="btn btn-sm" onclick="lookupManualBarcode()">Check</button>
+      </div>
+      <div id="barcode-result"></div>
+      <p class="small-note">Tip: Many local Egyptian products don't have online ingredient lists yet. If a barcode has no ingredients, tap <strong>Photo/Text</strong> to snap the back label directly.</p>
+    </div>
+  </section>
+
+  <!-- TAB 2: PHOTO OCR & TEXT CHECKER -->
+  <section id="tab-ocr" class="panel">
+    <div class="card">
+      <h2>Snap Ingredients or Medicine Box</h2>
+      <p class="subtext">Reads English &amp; Arabic labels directly on your phone—works completely offline once loaded.</p>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="ocr-lang">
+          <option value="eng+ara" selected>English + Arabic (Egypt Labels)</option>
+          <option value="eng">English Only (Faster)</option>
+          <option value="ara">Arabic Only</option>
+        </select>
+        <label class="row" style="white-space:nowrap; font-size:0.8rem; color:var(--muted);">
+          <input type="checkbox" id="ocr-glare" checked /> High-Contrast
+        </label>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn" onclick="document.getElementById('camera-file').click()">📸 Take Label Photo</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('gallery-file').click()">🖼️ Gallery</button>
+      </div>
+      <input type="file" id="camera-file" accept="image/*" capture="environment" style="display:none;" onchange="handleOcrImage(event)" />
+      <input type="file" id="gallery-file" accept="image/*" style="display:none;" onchange="handleOcrImage(event)" />
+
+      <div id="ocr-progress" class="progress-wrap">
+        <div id="ocr-status" style="font-size:0.82rem; font-weight:700;">Reading label...</div>
+        <div class="progress-bar"><div id="ocr-fill" class="progress-fill"></div></div>
+      </div>
+
+      <canvas id="ocr-canvas" style="display:none;"></canvas>
+
+      <div style="margin-top:10px;">
+        <textarea id="ingredient-input" placeholder="Paste or edit ingredients / active drug names in English or Arabic..."></textarea>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="analyzeTypedText()">Analyze Ingredients</button>
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('ingredient-input').value=''; document.getElementById('ocr-result').innerHTML='';">Clear</button>
+      </div>
+      <div id="ocr-result"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MEDICINES GUIDE -->
+  <section id="tab-medicines" class="panel">
+    <div class="card">
+      <h2>Medicines &amp; Pharmacy Guide</h2>
+      <p class="subtext">Search by active ingredient or common Egyptian brand name (e.g., Septrin, Uvamin, Panadol, Brufen, Aspocid).</p>
+      <input type="text" id="med-search" placeholder="Search medicine or active ingredient..." oninput="renderMedicines()" />
+      <div class="filter-pills" id="med-filters">
+        <button class="pill active" onclick="setMedFilter('all', this)">All</button>
+        <button class="pill" onclick="setMedFilter('avoid', this)">🚫 Strictly Avoid</button>
+        <button class="pill" onclick="setMedFilter('caution', this)">⚠️ Caution / Ask Doctor</button>
+        <button class="pill" onclick="setMedFilter('safe', this)">✅ Generally Safe</button>
+      </div>
+      <div id="med-list"></div>
+      <p class="small-note">Always confirm any prescription or over-the-counter medication with your doctor or pharmacist before taking it.</p>
+    </div>
+  </section>
+
+  <!-- TAB 4: NON-PACKAGED FOOD GUIDE -->
+  <section id="tab-foods" class="panel">
+    <div class="card">
+      <h2>Everyday Foods, Drinks &amp; Items Guide</h2>
+      <p class="subtext">Plain-language guide for restaurant dishes, fresh produce, herbs, and household items.</p>
+      <input type="text" id="food-search" placeholder="Search food, dish, herb, or E-number..." oninput="renderFoods()" />
+      <div class="filter-pills" id="food-filters">
+        <button class="pill active" onclick="setFoodFilter('all', this)">All</button>
+        <button class="pill" onclick="setFoodFilter('avoid', this)">🚫 Strictly Avoid</button>
+        <button class="pill" onclick="setFoodFilter('caution', this)">⚠️ Use Caution</button>
+        <button class="pill" onclick="setFoodFilter('safe', this)">✅ Safe Staples</button>
+      </div>
+      <div id="food-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: MY RULES & HISTORY -->
+  <section id="tab-rules" class="panel">
+    <div class="card">
+      <h2>My Sensitivity Rules (Level 2.9)</h2>
+      <p class="subtext">Core triggers (fava beans, bitter melon, synthetic dyes E102–E151, high-dose Vitamin C, henna, mothballs) are always active.</p>
+      <div class="toggle-row">
+        <div>
+          <strong>Flag Other Legumes &amp; Seeds (Caution)</strong>
+          <div style="font-size:0.78rem; color:var(--muted);">Chickpeas (hummus), lentils, peas, soy, peanuts, lupin (termis), fenugreek (hilba)</div>
+        </div>
+        <input type="checkbox" id="rule-legumes" checked onchange="saveRules()" />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <strong>Flag Sulfites &amp; Cured Preservatives (Caution)</strong>
+          <div style="font-size:0.78rem; color:var(--muted);">E220–E228, E150b/d, sulfur dioxide, nitrites/nitrates</div>
+        </div>
+        <input type="checkbox" id="rule-sulfites" checked onchange="saveRules()" />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <strong>Flag Menthol, Camphor &amp; Quinine (Caution)</strong>
+          <div style="font-size:0.78rem; color:var(--muted);">Tonic water, menthol candies/drops, camphor rubs</div>
+        </div>
+        <input type="checkbox" id="rule-menthol" checked onchange="saveRules()" />
+      </div>
+
+      <div style="margin-top:14px;">
+        <strong>Custom Banned Words</strong>
+        <div class="row" style="margin-top:6px;">
+          <input type="text" id="custom-word-input" placeholder="Add an ingredient or brand word..." onkeydown="if(event.key==='Enter') addCustomWord()" />
+          <button class="btn btn-sm" onclick="addCustomWord()">Add</button>
+        </div>
+        <div id="custom-words-list" class="tag-list" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">Recent Scan History</h2>
+        <button class="btn btn-danger btn-sm" onclick="clearHistory()">Clear</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- EMERGENCY MODAL -->
+<div id="emergency-modal" class="modal-backdrop" onclick="if(event.target===this) closeEmergencyModal()">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <h2 style="margin:0; color:#fca5a5;">🚨 G6PD Reaction Warning Signs</h2>
+      <button class="btn btn-secondary btn-sm" onclick="closeEmergencyModal()">Close</button>
+    </div>
+    <p class="subtext">If you accidentally eat a trigger food or take a high-risk medication, red blood cell breakdown usually begins within <strong>24 to 72 hours</strong>.</p>
+    <div class="guide-item avoid">
+      <div class="guide-item-title" style="color:#fca5a5;">Go to Urgent Care / Hospital Immediately If You Notice:</div>
+      <ul style="margin:8px 0 0; padding-left:18px; font-size:0.86rem; line-height:1.55; color:#f8fafc;">
+        <li><strong>Dark urine</strong> (looks like dark tea, cola, or reddish-brown)</li>
+        <li><strong>Yellowing</strong> of the whites of your eyes or skin (jaundice)</li>
+        <li><strong>Sudden extreme tiredness</strong>, weakness, dizziness, or pale skin/lips</li>
+        <li><strong>Fast heartbeat</strong> or <strong>shortness of breath</strong> even at rest</li>
+        <li><strong>Lower back pain</strong> or upper belly pain</li>
+      </ul>
+    </div>
+    <div class="guide-item caution">
+      <div class="guide-item-title" style="color:#fde68a;">What to Tell the Doctor:</div>
+      <p class="guide-item-desc">"I have G6PD deficiency (enzyme level 2.9) and may be having an acute hemolytic episode." Stop the suspected food, herb, or medication immediately and drink water while seeking medical care.</p>
+    </div>
+  </div>
+</div>
+
+<!-- INSTALL MODAL -->
+<div id="install-modal" class="modal-backdrop" onclick="if(event.target===this) closeInstallModal()">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <h2 style="margin:0;">📲 Install as an App on Your Phone</h2>
+      <button class="btn btn-secondary btn-sm" onclick="closeInstallModal()">Close</button>
+    </div>
+    <p class="subtext">This app works as a standalone Progressive Web App (PWA) with zero fees or app-store accounts.</p>
+    <div id="pwa-prompt-area" style="margin-bottom:10px;"></div>
+    <div class="guide-item safe">
+      <div class="guide-item-title">Android (Chrome / Edge / Samsung Internet)</div>
+      <p class="guide-item-desc">Tap the <strong>⋮ menu</strong> in the top-right corner of your browser, then tap <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong>.</p>
+    </div>
+    <div class="guide-item safe">
+      <div class="guide-item-title">iPhone / iPad (Safari)</div>
+      <p class="guide-item-desc">Open this page in <strong>Safari</strong>, tap the <strong>Share icon (square with an arrow pointing up)</strong> at the bottom, and tap <strong>"Add to Home Screen"</strong>.</p>
+    </div>
+    <p class="small-note">Note: For the camera scanner and offline caching to work on a phone, host this folder on any free HTTPS static host (like GitHub Pages, Netlify, or Cloudflare Pages) or open locally via HTTPS.</p>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEYS = {
+  rules: 'g6pd_guard_rules_v3',
+  history: 'g6pd_guard_history_v3',
+  cache: 'g6pd_guard_barcode_cache_v3'
+};
+
+let state = {
+  rules: {
+    legumes: true,
+    sulfites: true,
+    menthol: true,
+    customWords: []
+  },
+  history: [],
+  cache: {}
+};
+
+function loadState() {
+  try {
+    const r = JSON.parse(localStorage.getItem(STORAGE_KEYS.rules));
+    if (r) state.rules = { ...state.rules, ...r };
+    const h = JSON.parse(localStorage.getItem(STORAGE_KEYS.history));
+    if (Array.isArray(h)) state.history = h;
+    const c = JSON.parse(localStorage.getItem(STORAGE_KEYS.cache));
+    if (c && typeof c === 'object') state.cache = c;
+  } catch (e) {}
+}
+
+function persistState() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.rules, JSON.stringify(state.rules));
+    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(state.history.slice(0, 40)));
+    localStorage.setItem(STORAGE_KEYS.cache, JSON.stringify(state.cache));
+  } catch (e) {}
+}
+
+const RED_TRIGGERS = [
+  { label: 'Fava / Broad Bean', terms: ['fava', 'faba', 'broad bean', 'broadbean', 'horse bean', 'tick bean', 'فول', 'الفول', 'فول مدمس', 'طعمية', 'بصارة', 'ful medames', 'taameya', 'ta\'ameya', 'bessara', 'bissara', 'baghali'] },
+  { label: 'Vetch', terms: ['vetch', 'بيقية'] },
+  { label: 'Bitter Melon / Karela', terms: ['bitter melon', 'bitter gourd', 'karela', 'balsam pear', 'القرع المر', 'كمثرى البلسم'] },
+  { label: 'Indian Nettle / Copperleaf', terms: ['indian nettle', 'indian copperleaf', 'kuppaimeni'] },
+  { label: 'Artificial Food Dyes (E102–E151)', terms: ['e102', 'e 102', 'tartrazine', 'e104', 'e 104', 'quinoline yellow', 'e110', 'e 110', 'sunset yellow', 'e122', 'e 122', 'carmoisine', 'azorubine', 'e124', 'e 124', 'ponceau 4r', 'e127', 'e 127', 'erythrosine', 'e129', 'e 129', 'allura red', 'e131', 'e 131', 'patent blue', 'e132', 'e 132', 'indigotine', 'indigo carmine', 'e133', 'e 133', 'brilliant blue', 'e142', 'e 142', 'green s', 'e151', 'e 151', 'brilliant black', 'ألوان صناعية', 'تارترازين', 'أصفر غروب الشمس', 'أزرق لامع', 'أحمر ألورا'] },
+  { label: 'Synthetic Vitamin K3 (Menadione)', terms: ['menadione', 'vitamin k3', 'فيتامين ك3'] },
+  { label: 'Henna', terms: ['henna', 'حناء', 'حنة'] },
+  { label: 'Unsafe Herbal Remedies', terms: ['chinese goldthread', 'berberine', 'goat willow', 'honeysuckle flower', 'figwort flower', 'pearl powder', 'cattle gallstone', 'بربرين'] },
+  { label: 'High-Risk Sulfa / Antibiotic / Malaria Drugs', terms: ['sulfamethoxazole', 'trimethoprim', 'co-trimoxazole', 'cotrimoxazole', 'septrin', 'sutrim', 'bactrim', 'سيبترين', 'سوتريم', 'sulfacetamide', 'sulfadiazine', 'sulfanilamide', 'sulfasalazine', 'salazopyrin', 'dapsone', 'nitrofurantoin', 'uvamin', 'urisept', 'يوفامين', 'يوريسبت', 'primaquine', 'tafenoquine', 'methylene blue', 'rasburicase', 'pegloticase', 'phenazopyridine', 'urovalidin', 'chloramphenicol'] }
+];
+
+const YELLOW_TRIGGERS = [
+  { group: 'always', label: 'Mega-Dose Vitamin C (Check Dose)', terms: ['1000mg vitamin c', '1000 mg vitamin c', '2000mg', 'ascorbic acid 1000', 'فيتامين سي 1000', 'فيتامين ج 1000'] },
+  { group: 'always', label: 'Pea Protein (Check for Fava Blend)', terms: ['pea protein', 'بروتين البازلاء', 'بروتين البسلة'] },
+  { group: 'always', label: 'Concentrated Green Tea Extract', terms: ['green tea extract', 'egcg', 'مستخلص الشاي الأخضر'] },
+  { group: 'legumes', label: 'Other Legumes / Soy / Peanuts / Lupin / Fenugreek', terms: ['chickpea', 'garbanzo', 'حمص', 'lentil', 'عدس', 'soy', 'soya', 'tofu', 'فول الصويا', 'صويا', 'peanut', 'فول سوداني', 'lupin', 'lupine', 'termis', 'ترمس', 'fenugreek', 'hilba', 'helba', 'حلبة', 'kidney bean', 'lima bean', 'black bean', 'فاصوليا', 'لوبيا', 'green pea', 'بازلاء', 'بسلة'] },
+  { group: 'sulfites', label: 'Sulfites / Cured Meat Preservatives', terms: ['sulfite', 'sulphite', 'sulfur dioxide', 'sulphur dioxide', 'metabisulfite', 'metabisulphite', 'e220', 'e 220', 'e221', 'e 221', 'e222', 'e 222', 'e223', 'e 223', 'e224', 'e 224', 'e226', 'e 226', 'e227', 'e 227', 'e228', 'e 228', 'e150b', 'e150d', 'كبريتيت', 'ثاني أكسيد الكبريت', 'sodium nitrite', 'sodium nitrate', 'e250', 'e251', 'نتريت'] },
+  { group: 'menthol', label: 'Menthol / Camphor / Quinine', terms: ['menthol', 'منثول', 'camphor', 'كافور', 'quinine', 'كينين'] },
+  { group: 'always', label: 'Caution Medication (Confirm Dose with Doctor)', terms: ['aspirin', 'acetylsalicylic', 'aspocid', 'jusprin', 'اسبوسيد', 'جوسبرين', 'ciprofloxacin', 'cipro', 'سيبروفلوكساسين', 'سيبرو', 'levofloxacin', 'tavanic', 'تافانيك', 'ofloxacin', 'norfloxacin', 'moxifloxacin', 'metamizole', 'dipyrone', 'novalgin', 'نوفالجين', 'chloroquine', 'hydroxychloroquine', 'plaquenil', 'بلاكونيل', 'glibenclamide', 'daonil', 'داونيل', 'glimepiride', 'amaryl', 'اماريل', 'gliclazide', 'diamicron', 'دياميكرون', 'isoniazid', 'vitamin c', 'ascorbic acid'] }
+];
+
+const MEDICINES_DB = [
+  { name: 'Septrin / Sutrim / Bactrim (Co-trimoxazole)', status: 'avoid', cat: 'Antibiotic (Sulfa)', desc: 'Strictly avoid. Contains sulfamethoxazole, a classic high-risk trigger for severe red blood cell breakdown.' },
+  { name: 'Uvamin Retard / Urisept (Nitrofurantoin)', status: 'avoid', cat: 'Urinary Tract Antibiotic', desc: 'Strictly avoid. Frequently prescribed for UTIs in Egypt, but unsafe in G6PD deficiency.' },
+  { name: 'Dapsone', status: 'avoid', cat: 'Skin / Infection Drug', desc: 'Strictly avoid. Causes predictable, strong red blood cell breakdown.' },
+  { name: 'Primaquine & Tafenoquine', status: 'avoid', cat: 'Anti-Malaria', desc: 'Strictly avoid. Can cause severe hemolytic crisis.' },
+  { name: 'Methylene Blue', status: 'avoid', cat: 'Medical Dye / Antidote', desc: 'Strictly avoid. Directly triggers severe red blood cell damage in G6PD deficiency.' },
+  { name: 'Rasburicase & Pegloticase', status: 'avoid', cat: 'Gout / Oncology Drug', desc: 'Strictly avoid. Contraindicated in G6PD deficiency.' },
+  { name: 'Sulfasalazine (Salazopyrin)', status: 'avoid', cat: 'Anti-Inflammatory (Sulfa)', desc: 'Strictly avoid. Sulfa-based medication linked to hemolytic reactions.' },
+  { name: 'Phenazopyridine (Urovalidin)', status: 'avoid', cat: 'Urinary Pain Reliever', desc: 'Strictly avoid. Urinary tract analgesic that can trigger hemolysis.' },
+  { name: 'Chloramphenicol', status: 'avoid', cat: 'Antibiotic', desc: 'Avoid unless a specialist confirms no safer alternative exists.' },
+  { name: 'Novalgin (Metamizole / Dipyrone)', status: 'caution', cat: 'Pain / Fever Reliever', desc: 'Use caution / avoid if safer options exist. Often flagged on regional G6PD precaution lists.' },
+  { name: 'Aspocid / Jusprin / Aspirin (High Dose)', status: 'caution', cat: 'Pain / Blood Thinner', desc: 'High doses can trigger reactions. Low-dose aspirin (75–100 mg) is sometimes approved by doctors when strictly needed—ask your doctor first.' },
+  { name: 'Cipro / Ciprofloxacin / Tavanic (Levofloxacin)', status: 'caution', cat: 'Fluoroquinolone Antibiotic', desc: 'Mixed clinical evidence; ask your doctor before using and watch for dark urine or fatigue.' },
+  { name: 'Daonil / Amaryl / Diamicron (Sulfonylureas)', status: 'caution', cat: 'Diabetes Pills', desc: 'Oral diabetes drugs (glibenclamide, glimepiride, gliclazide) require doctor monitoring in G6PD deficiency.' },
+  { name: 'Plaquenil (Chloroquine / Hydroxychloroquine)', status: 'caution', cat: 'Autoimmune / Malaria', desc: 'Dose-dependent caution; only take under direct specialist supervision.' },
+  { name: 'High-Dose Vitamin C / Iron Pills', status: 'caution', cat: 'Pharmacy Supplements', desc: 'Avoid multi-gram Vitamin C effervescent drinks/IVs and unprescribed iron pills unless lab tests prove iron deficiency.' },
+  { name: 'Panadol / Abimol / Cetal (Paracetamol)', status: 'safe', cat: 'Pain / Fever Reliever', desc: 'Generally safe at standard recommended doses. Avoid overdose.' },
+  { name: 'Brufen / Profen / Advil (Ibuprofen)', status: 'safe', cat: 'Pain / Anti-Inflammatory', desc: 'Generally safe at standard doses when needed for pain or fever.' },
+  { name: 'Augmentin / Hibiotic / Amoxil (Penicillins)', status: 'safe', cat: 'Antibiotic', desc: 'Penicillin-family antibiotics are generally safe for G6PD deficiency (unless you have a penicillin allergy).' },
+  { name: 'Zithromax / Azrolid (Azithromycin)', status: 'safe', cat: 'Macrolide Antibiotic', desc: 'Generally safe when prescribed by your doctor.' },
+  { name: 'Zinnat / Suprax / Ceftriaxone (Cephalosporins)', status: 'safe', cat: 'Antibiotic', desc: 'Generally safe at standard prescribed doses.' },
+  { name: 'Claritine / Telfast / Zyrtec (Antihistamines)', status: 'safe', cat: 'Allergy Relief', desc: 'Common non-drowsy allergy medications (loratadine, fexofenadine, cetirizine) are generally safe.' },
+  { name: 'Controloc / Antopral / Nexium (PPIs)', status: 'safe', cat: 'Stomach / Acid Reflux', desc: 'Standard stomach acid reducers (pantoprazole, esomeprazole, omeprazole) are generally safe.' }
+];
+
+const FOODS_DB = [
+  { name: 'Fava Beans / Broad Beans (فول)', status: 'avoid', cat: 'Legumes & Egyptian Staples', desc: 'Strictly avoid fresh, dried, boiled, canned, or roasted fava beans. Cooking does NOT destroy the harmful compounds.' },
+  { name: 'Ful Medames, Ta\'ameya & Bissara', status: 'avoid', cat: 'Egyptian Street & Home Dishes', desc: 'Made directly from fava beans. Also watch out for shared frying oil or serving spoons at falafel/koshari shops.' },
+  { name: 'Hidden Fava Bean Flour / Protein', status: 'avoid', cat: 'Packaged & Gluten-Free Foods', desc: 'Often hidden in gluten-free breads/pastas, plant-based burgers/sausages, and high-protein oat milks.' },
+  { name: 'Bitter Melon / Bitter Gourd (Karela)', status: 'avoid', cat: 'Vegetables & Herbal Teas', desc: 'Strictly avoid fresh bitter melon, juice, seeds, tea, and blood-sugar supplements.' },
+  { name: 'Artificial Food Dyes (E102, E110, E122, E129, E133)', status: 'avoid', cat: 'Candies, Sodas & Snacks', desc: 'Common in brightly colored candies, fizzy drinks, powdered juices, ice cream, and colored snacks.' },
+  { name: 'Henna & Mothballs', status: 'avoid', cat: 'Skin & Household Items', desc: 'Never apply henna to skin, hair, or nails, and avoid inhaling mothball fumes or wearing clothes stored with mothballs.' },
+  { name: 'Unsafe Traditional Herbs', status: 'avoid', cat: 'Herbal Remedies', desc: 'Avoid Chinese goldthread (berberine), goat willow, honeysuckle flower, figwort flower, pearl powder, and unverified herbal mixes.' },
+  { name: 'Chickpeas (Hummus), Lentils, Soy & Peanuts', status: 'caution', cat: 'Other Legumes', desc: 'International specialists generally consider non-fava legumes safe if not mixed with fava beans, though many regional clinics advise caution.' },
+  { name: 'Lupin Beans (Termis) & Fenugreek (Hilba)', status: 'caution', cat: 'Egyptian Snacks & Drinks', desc: 'Avoid concentrated raw fenugreek seeds/supplements and use caution with fenugreek tea and lupin beans.' },
+  { name: 'Sulfites (E220–E228) & Cured Meats', status: 'caution', cat: 'Preservatives & Deli Meats', desc: 'Found in bright dried apricots, golden raisins, bottled lemon juice, frozen shrimp, hot dogs, and sausages.' },
+  { name: 'Tonic Water (Quinine) & Menthol Candies', status: 'caution', cat: 'Drinks & Mints', desc: 'Skip tonic water containing quinine and strong menthol/camphor drops or rubs (regular mint toothpaste is fine).' },
+  { name: 'Chicken, Beef, Fish & Eggs', status: 'safe', cat: 'Protein & Meats', desc: 'Fresh, unprocessed meats, poultry, seafood, and eggs are safe and great protein sources.' },
+  { name: 'Rice, Pasta, Oats & Whole Wheat Bread', status: 'safe', cat: 'Grains & Bakery', desc: 'Standard wheat, rice, corn, and oat foods are safe (just check gluten-free mixes for fava bean flour).' },
+  { name: 'Fresh Vegetables & Leafy Greens', status: 'safe', cat: 'Vegetables', desc: 'Tomatoes, cucumbers, potatoes, carrots, bell peppers, zucchini, spinach, and molokhia are safe.' },
+  { name: 'Fresh Fruits (Oranges, Apples, Bananas, Berries)', status: 'safe', cat: 'Fruits', desc: 'Fresh fruits are safe; natural Vitamin C in whole fruit does not cause the problem linked to multi-gram supplement pills.' },
+  { name: 'Milk, Cheese, Yogurt & Olive Oil', status: 'safe', cat: 'Dairy & Healthy Fats', desc: 'Plain dairy products, olive oil, nuts (walnuts, almonds, pistachios), and seeds are safe staples.' }
+];
+
+let medFilter = 'all';
+let foodFilter = 'all';
+let html5QrCode = null;
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const area = document.getElementById('pwa-prompt-area');
+  if (area) {
+    area.innerHTML = '<button class="btn" onclick="triggerNativeInstall()">⚡ Install G6PD Guard Now</button>';
+  }
+});
+
+async function triggerNativeInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('nav.tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  document.querySelectorAll('main .panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'tab-' + tabName);
+  });
+  if (tabName !== 'barcode') stopBarcodeScanner();
+}
+
+function openEmergencyModal() { document.getElementById('emergency-modal').classList.add('open'); }
+function closeEmergencyModal() { document.getElementById('emergency-modal').classList.remove('open'); }
+function openInstallModal() { document.getElementById('install-modal').classList.add('open'); }
+function closeInstallModal() { document.getElementById('install-modal').classList.remove('open'); }
+
+function evaluateIngredients(rawText) {
+  const text = (rawText || '').toLowerCase();
+  const redMatches = [];
+  const yellowMatches = [];
+
+  for (const item of RED_TRIGGERS) {
+    if (item.terms.some(t => text.includes(t))) {
+      redMatches.push(item.label);
+    }
+  }
+  for (const cw of state.rules.customWords) {
+    if (cw && text.includes(cw.toLowerCase())) {
+      redMatches.push('Custom Rule: ' + cw);
+    }
+  }
+  for (const item of YELLOW_TRIGGERS) {
+    if (item.group === 'legumes' && !state.rules.legumes) continue;
+    if (item.group === 'sulfites' && !state.rules.sulfites) continue;
+    if (item.group === 'menthol' && !state.rules.menthol) continue;
+    if (item.terms.some(t => text.includes(t))) {
+      yellowMatches.push(item.label);
+    }
+  }
+
+  let level = 'green';
+  if (redMatches.length > 0) level = 'red';
+  else if (yellowMatches.length > 0) level = 'yellow';
+
+  return { level, redMatches, yellowMatches };
+}
+
+function renderVerdictHTML(title, subtitle, evaluation, ingredientsText, extraHtml = '') {
+  const cls = evaluation.level === 'red' ? 'verdict-red' : evaluation.level === 'yellow' ? 'verdict-yellow' : 'verdict-green';
+  const headline = evaluation.level === 'red'
+    ? '🚫 DO NOT CONSUME — Trigger Found'
+    : evaluation.level === 'yellow'
+    ? '⚠️ USE CAUTION — Flagged Item Found'
+    : '✅ No Flagged Triggers Found';
+
+  let tags = '';
+  if (evaluation.redMatches.length || evaluation.yellowMatches.length) {
+    tags += '<div class="tag-list">';
+    evaluation.redMatches.forEach(m => { tags += `<span class="tag tag-red">🚫 ${escapeHtml(m)}</span>`; });
+    evaluation.yellowMatches.forEach(m => { tags += `<span class="tag tag-yellow">⚠️ ${escapeHtml(m)}</span>`; });
+    tags += '</div>';
+  }
+
+  return `
+    <div class="verdict-box ${cls}">
+      <div class="verdict-title">${headline}</div>
+      ${title ? `<div style="font-weight:700; margin-bottom:4px;">${escapeHtml(title)}</div>` : ''}
+      ${subtitle ? `<div style="font-size:0.82rem; color:var(--muted); margin-bottom:6px;">${escapeHtml(subtitle)}</div>` : ''}
+      ${tags}
+      ${ingredientsText ? `<div style="font-size:0.82rem; margin-top:8px; color:#e2e8f0;"><strong>Ingredients / Text:</strong> ${escapeHtml(ingredientsText)}</div>` : ''}
+      ${extraHtml}
+      <div class="small-note">Always double-check the physical package label in case a recipe changed recently.</div>
+    </div>
+  `;
+}
+
+function addHistory(name, level, source) {
+  state.history.unshift({
+    name: name || 'Checked Item',
+    level,
+    source,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  });
+  state.history = state.history.slice(0, 40);
+  persistState();
+  renderHistory();
+}
+
+async function startBarcodeScanner() {
+  const readerEl = document.getElementById('reader');
+  const startBtn = document.getElementById('btn-start-cam');
+  const stopBtn = document.getElementById('btn-stop-cam');
+  try {
+    if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+    startBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-flex';
+    await html5QrCode.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 250, height: 140 } },
+      async (decodedText) => {
+        await stopBarcodeScanner();
+        document.getElementById('manual-barcode').value = decodedText;
+        lookupBarcode(decodedText);
+      }
+    );
+  } catch (err) {
+    startBtn.style.display = 'inline-flex';
+    stopBtn.style.display = 'none';
+    readerEl.innerHTML = `<div class="small-note" style="padding:10px; color:#fca5a5;">Camera access unavailable (${escapeHtml(err.message || err)}). You can still type the barcode digits below or use the Photo/Text tab.</div>`;
+  }
+}
+
+async function stopBarcodeScanner() {
+  const startBtn = document.getElementById('btn-start-cam');
+  const stopBtn = document.getElementById('btn-stop-cam');
+  try {
+    if (html5QrCode && html5QrCode.isScanning) {
+      await html5QrCode.stop();
+    }
+  } catch (e) {}
+  startBtn.style.display = 'inline-flex';
+  stopBtn.style.display = 'none';
+}
+
+function lookupManualBarcode() {
+  const code = document.getElementById('manual-barcode').value.trim().replace(/\s+/g, '');
+  if (!code) return;
+  lookupBarcode(code);
+}
+
+async function lookupBarcode(rawCode) {
+  const resultDiv = document.getElementById('barcode-result');
+  const code = rawCode.replace(/\D/g, '');
+  if (!code) {
+    resultDiv.innerHTML = '<p class="small-note" style="color:#fca5a5;">Please enter numeric barcode digits.</p>';
+    return;
+  }
+
+  const now = Date.now();
+  const sevenDays = 7 * 24 * 60 * 60 * 1000;
+  if (state.cache[code] && (now - state.cache[code].savedAt) < sevenDays) {
+    displayBarcodeProduct(code, state.cache[code].product, true);
+    return;
+  }
+
+  resultDiv.innerHTML = '<p class="small-note">Searching Egypt &amp; World product databases...</p>';
+
+  const candidates = [code];
+  if (code.length === 12) candidates.push('0' + code);
+  if (code.length === 13 && code.startsWith('0')) candidates.push(code.slice(1));
+
+  const endpoints = [
+    (c) => `https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,product_name_ar,product_name_en,brands,ingredients_text,ingredients_text_ar,ingredients_text_en,additives_tags,allergens_tags`,
+    (c) => `https://eg.openfoodfacts.org/api/v0/product/${c}.json`
+  ];
+
+  let foundProduct = null;
+  let rateLimited = false;
+
+  for (const c of candidates) {
+    for (const makeUrl of endpoints) {
+      try {
+        const res = await fetch(makeUrl(c));
+        if (res.status === 429 || res.status === 503) {
+          rateLimited = true;
+          continue;
+        }
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.status === 1 && data.product) {
+          foundProduct = data.product;
+          break;
+        }
+      } catch (e) {}
+    }
+    if (foundProduct) break;
+  }
+
+  if (foundProduct) {
+    state.cache[code] = { savedAt: now, product: foundProduct };
+    persistState();
+    displayBarcodeProduct(code, foundProduct, false);
+  } else {
+    const msg = rateLimited
+      ? 'Database is busy right now (rate limit). Please wait a few seconds or snap the ingredients label directly.'
+      : `Barcode ${escapeHtml(code)} was not found in Open Food Facts yet (common for local Egyptian brands).`;
+    resultDiv.innerHTML = `
+      <div class="verdict-box verdict-yellow">
+        <div class="verdict-title">🔎 Barcode Not in Online Database</div>
+        <p style="font-size:0.85rem; margin:6px 0 10px;">${msg}</p>
+        <button class="btn" onclick="switchTab('ocr')">📸 Snap Ingredients Label Instead</button>
+      </div>
+    `;
+  }
+}
+
+function displayBarcodeProduct(code, p, fromCache) {
+  const resultDiv = document.getElementById('barcode-result');
+  const name = p.product_name_en || p.product_name || p.product_name_ar || `Product (${code})`;
+  const brand = p.brands ? `Brand: ${p.brands}` : `Barcode: ${code}`;
+  const ingredients = [p.ingredients_text_en, p.ingredients_text, p.ingredients_text_ar].filter(Boolean).join(' | ');
+  const tags = [...(p.additives_tags || []), ...(p.allergens_tags || [])]
+    .map(t => t.replace(/^[a-z]{2}:/, '').replace(/-/g, ' '))
+    .join(', ');
+
+  if (!ingredients && !tags) {
+    resultDiv.innerHTML = `
+      <div class="verdict-box verdict-yellow">
+        <div class="verdict-title">⚠️ Product Found, But Ingredients Are Missing</div>
+        <div style="font-weight:700; margin-bottom:4px;">${escapeHtml(name)}</div>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">${escapeHtml(brand)}</div>
+        <p style="font-size:0.84rem; margin:0 0 10px;">This item is listed in Open Food Facts without an ingredient list yet. Snap the back of the package to check it safely.</p>
+        <button class="btn" onclick="switchTab('ocr')">📸 Snap Ingredients Photo (OCR)</button>
+      </div>
+    `;
+    return;
+  }
+
+  const combinedText = `${ingredients} ${tags}`;
+  const evaluation = evaluateIngredients(combinedText);
+  const cacheNote = fromCache ? '<div style="font-size:0.75rem; color:var(--primary); margin-top:6px;">⚡ Loaded from 7-day offline cache</div>' : '';
+  resultDiv.innerHTML = renderVerdictHTML(name, brand, evaluation, ingredients || tags, cacheNote);
+  addHistory(name, evaluation.level, 'Barcode');
+}
+
+async function handleOcrImage(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const progressWrap = document.getElementById('ocr-progress');
+  const statusEl = document.getElementById('ocr-status');
+  const fillEl = document.getElementById('ocr-fill');
+  progressWrap.style.display = 'block';
+  statusEl.textContent = 'Preparing image...';
+  fillEl.style.width = '10%';
+
+  try {
+    const imgDataUrl = await preprocessImage(file, document.getElementById('ocr-glare').checked);
+    const lang = document.getElementById('ocr-lang').value;
+
+    const worker = await Tesseract.createWorker(lang, 1, {
+      logger: (m) => {
+        if (m.status) statusEl.textContent = m.status;
+        if (typeof m.progress === 'number') {
+          fillEl.style.width = Math.max(15, Math.round(m.progress * 100)) + '%';
+        }
+      }
+    });
+
+    const { data: { text } } = await worker.recognize(imgDataUrl);
+    await worker.terminate();
+
+    progressWrap.style.display = 'none';
+    const cleaned = (text || '').trim();
+    document.getElementById('ingredient-input').value = cleaned;
+    if (cleaned) {
+      analyzeTypedText('Photo Label Scan');
+    } else {
+      document.getElementById('ocr-result').innerHTML = '<p class="small-note" style="color:#fca5a5;">No readable text detected. Try moving closer with good lighting and less glare.</p>';
+    }
+  } catch (err) {
+    progressWrap.style.display = 'none';
+    document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:#fca5a5;">OCR error: ${escapeHtml(err.message || err)}. You can paste text manually into the box above.</p>`;
+  }
+  event.target.value = '';
+}
+
+function preprocessImage(file, highContrast) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const maxW = 1600;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.getElementById('ocr-canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        if (highContrast) {
+          const imageData = ctx.getImageData(0, 0, w, h);
+          const d = imageData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const contrasted = Math.min(255, Math.max(0, (gray - 128) * 1.45 + 128));
+            d[i] = d[i + 1] = d[i + 2] = contrasted;
+          }
+          ctx.putImageData(imageData, 0, 0);
+        }
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function analyzeTypedText(sourceLabel = 'Text / Label Check') {
+  const txt = document.getElementById('ingredient-input').value.trim();
+  const out = document.getElementById('ocr-result');
+  if (!txt) {
+    out.innerHTML = '<p class="small-note" style="color:#fca5a5;">Please snap a label photo or paste ingredients first.</p>';
+    return;
+  }
+  const evaluation = evaluateIngredients(txt);
+  out.innerHTML = renderVerdictHTML(sourceLabel, '', evaluation, txt);
+  addHistory(txt.slice(0, 36) + (txt.length > 36 ? '...' : ''), evaluation.level, sourceLabel);
+}
+
+function setMedFilter(f, btn) {
+  medFilter = f;
+  document.querySelectorAll('#med-filters .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderMedicines();
+}
+
+function renderMedicines() {
+  const q = (document.getElementById('med-search').value || '').toLowerCase().trim();
+  const list = document.getElementById('med-list');
+  const items = MEDICINES_DB.filter(m => {
+    if (medFilter !== 'all' && m.status !== medFilter) return false;
+    if (!q) return true;
+    return m.name.toLowerCase().includes(q) || m.cat.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q);
+  });
+
+  if (!items.length) {
+    list.innerHTML = '<p class="small-note">No matching medicines found in quick guide. Try searching the active ingredient in the Photo/Text tab or ask your pharmacist.</p>';
+    return;
+  }
+
+  list.innerHTML = items.map(m => {
+    const badge = m.status === 'avoid' ? '🚫 Strictly Avoid' : m.status === 'caution' ? '⚠️ Caution' : '✅ Generally Safe';
+    return `
+      <div class="guide-item ${m.status}">
+        <div class="guide-item-head">
+          <div>
+            <div class="guide-item-title">${escapeHtml(m.name)}</div>
+            <div class="guide-item-cat">${escapeHtml(m.cat)}</div>
+          </div>
+          <span class="tag tag-${m.status === 'avoid' ? 'red' : m.status === 'caution' ? 'yellow' : 'green'}">${badge}</span>
+        </div>
+        <p class="guide-item-desc">${escapeHtml(m.desc)}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function setFoodFilter(f, btn) {
+  foodFilter = f;
+  document.querySelectorAll('#food-filters .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderFoods();
+}
+
+function renderFoods() {
+  const q = (document.getElementById('food-search').value || '').toLowerCase().trim();
+  const list = document.getElementById('food-list');
+  const items = FOODS_DB.filter(f => {
+    if (foodFilter !== 'all' && f.status !== foodFilter) return false;
+    if (!q) return true;
+    return f.name.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q);
+  });
+
+  if (!items.length) {
+    list.innerHTML = '<p class="small-note">No matching items found.</p>';
+    return;
+  }
+
+  list.innerHTML = items.map(f => {
+    const badge = f.status === 'avoid' ? '🚫 Strictly Avoid' : f.status === 'caution' ? '⚠️ Use Caution' : '✅ Safe';
+    return `
+      <div class="guide-item ${f.status}">
+        <div class="guide-item-head">
+          <div>
+            <div class="guide-item-title">${escapeHtml(f.name)}</div>
+            <div class="guide-item-cat">${escapeHtml(f.cat)}</div>
+          </div>
+          <span class="tag tag-${f.status === 'avoid' ? 'red' : f.status === 'caution' ? 'yellow' : 'green'}">${badge}</span>
+        </div>
+        <p class="guide-item-desc">${escapeHtml(f.desc)}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function saveRules() {
+  state.rules.legumes = document.getElementById('rule-legumes').checked;
+  state.rules.sulfites = document.getElementById('rule-sulfites').checked;
+  state.rules.menthol = document.getElementById('rule-menthol').checked;
+  persistState();
+}
+
+function addCustomWord() {
+  const inp = document.getElementById('custom-word-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!state.rules.customWords.includes(val)) {
+    state.rules.customWords.push(val);
+    persistState();
+    renderCustomWords();
+  }
+  inp.value = '';
+}
+
+function removeCustomWord(idx) {
+  state.rules.customWords.splice(idx, 1);
+  persistState();
+  renderCustomWords();
+}
+
+function renderCustomWords() {
+  const el = document.getElementById('custom-words-list');
+  el.innerHTML = state.rules.customWords.map((w, i) =>
+    `<span class="tag tag-red" style="cursor:pointer;" onclick="removeCustomWord(${i})">🚫 ${escapeHtml(w)} ✕</span>`
+  ).join('');
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!state.history.length) {
+    el.innerHTML = '<p class="small-note">No scans yet.</p>';
+    return;
+  }
+  el.innerHTML = state.history.map(h => {
+    const icon = h.level === 'red' ? '🚫' : h.level === 'yellow' ? '⚠️' : '✅';
+    return `
+      <div class="history-item">
+        <div>
+          <strong>${icon} ${escapeHtml(h.name)}</strong>
+          <div style="font-size:0.74rem; color:var(--muted);">${escapeHtml(h.source)} • ${escapeHtml(h.time)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function clearHistory() {
+  state.history = [];
+  persistState();
+  renderHistory();
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+loadState();
+document.getElementById('rule-legumes').checked = state.rules.legumes;
+document.getElementById('rule-sulfites').checked = state.rules.sulfites;
+document.getElementById('rule-menthol').checked = state.rules.menthol;
+renderCustomWords();
+renderHistory();
+renderMedicines();
+renderFoods();
+</script>
+</body>
+</html>
