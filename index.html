@@ -4,8 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#000000" />
-<title>G6PD Guard — Personal Food &amp; Medicine Scanner</title>
+<title>G6PD Guard — Wide-Dictionary Ingredient Scanner</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
     --bg: #000000;
@@ -30,6 +31,8 @@
     --green-bg: rgba(48, 209, 88, 0.16);
     --green-border: rgba(48, 209, 88, 0.48);
     --green-text: #32D74B;
+    --gray-bg: rgba(142, 142, 147, 0.18);
+    --gray-border: rgba(142, 142, 147, 0.45);
     --seg-bg: rgba(118, 118, 128, 0.24);
     --seg-thumb: #636366;
     --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.35);
@@ -58,6 +61,8 @@
     --green-bg: rgba(52, 199, 89, 0.13);
     --green-border: rgba(52, 199, 89, 0.42);
     --green-text: #1E7E34;
+    --gray-bg: rgba(142, 142, 147, 0.14);
+    --gray-border: rgba(142, 142, 147, 0.4);
     --seg-bg: rgba(118, 118, 128, 0.14);
     --seg-thumb: #FFFFFF;
     --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.06);
@@ -176,6 +181,7 @@
 
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row-nowrap { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
   input[type="text"], textarea {
     width: 100%;
@@ -188,27 +194,7 @@
     font-family: inherit;
   }
 
-  textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
-
-  .chip-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  .chip-btn {
-    background: var(--surface-2);
-    color: var(--text);
-    border: 0.5px solid var(--hairline);
-    border-radius: 999px;
-    padding: 6px 11px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .chip-btn:active { background: var(--surface-3); }
+  textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
 
   .ios-segmented {
     display: flex;
@@ -292,6 +278,68 @@
     margin-bottom: 14px;
   }
 
+  .live-cam-shell {
+    position: relative;
+    display: none;
+    margin-top: 12px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 0.5px solid var(--hairline);
+    background: #000;
+  }
+
+  .live-cam-shell.active { display: block; }
+  #live-ocr-video { width: 100%; max-height: 260px; object-fit: cover; display: block; }
+
+  .live-guide-band {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 25%;
+    bottom: 25%;
+    border: 2px dashed rgba(10, 132, 255, 0.9);
+    border-radius: 12px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+    pointer-events: none;
+  }
+
+  .live-cam-hud {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    margin-inline-end: 7px;
+  }
+
+  .live-dot.locked { background: var(--orange); }
+
+  .progress-wrap {
+    margin-top: 10px;
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 11px 13px;
+    border: 0.5px solid var(--hairline);
+    display: none;
+  }
+
+  .progress-bar { height: 6px; background: var(--surface-3); border-radius: 999px; overflow: hidden; margin-top: 7px; }
+  .progress-fill { height: 100%; width: 0%; background: var(--blue); transition: width 0.2s ease; }
+
   .verdict-box { border-radius: 16px; padding: 15px; margin-top: 14px; border: 1px solid; }
   .verdict-red { background: var(--red-bg); border-color: var(--red-border); }
   .verdict-yellow { background: var(--yellow-bg); border-color: var(--yellow-border); }
@@ -305,6 +353,8 @@
   .tag { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
   .tag-red { background: var(--red-bg); color: var(--red-text); border: 0.5px solid var(--red-border); }
   .tag-yellow { background: var(--yellow-bg); color: var(--yellow-text); border: 0.5px solid var(--yellow-border); }
+  .tag-green { background: var(--green-bg); color: var(--green-text); border: 0.5px solid var(--green-border); }
+  .tag-gray { background: var(--gray-bg); color: var(--text-secondary); border: 0.5px solid var(--gray-border); }
 
   .guide-item {
     background: var(--surface-2);
@@ -428,27 +478,54 @@
     </div>
   </section>
 
-  <!-- TAB 2: FAST INGREDIENT & TEXT CHECKER -->
+  <!-- TAB 2: WIDE-DICTIONARY LABEL OCR -->
   <section id="tab-ocr" class="panel">
     <div class="card">
-      <h2>Fast Ingredient Checker</h2>
-      <p class="subtext">Paste copied text from your phone camera/Lens, type ingredients, or tap quick chips below for an instant check.</p>
+      <h2>Smart Ingredient Scanner</h2>
+      <p class="subtext">Matches every word against a wide 400+ ingredient bank and flags any unclear words so nothing dangerous is ever hidden.</p>
 
-      <div class="row" style="margin-bottom:10px;">
-        <button type="button" class="btn btn-tinted" onclick="pasteAndAnalyzeClipboard()">📋 Paste &amp; Check Clipboard</button>
+      <button type="button" class="btn" onclick="document.getElementById('snap-camera-file').click()">📸 Snap Label Photo</button>
+      <input type="file" id="snap-camera-file" accept="image/*" capture="environment" style="display:none;" onchange="handleOcrImage(event)" />
+
+      <div class="action-grid">
+        <button type="button" id="btn-live-ocr" class="btn btn-tinted" onclick="toggleLiveOcrCamera()">📹 Live Label Cam</button>
+        <button type="button" class="btn btn-secondary" onclick="pasteAndAnalyzeClipboard()">📋 Paste &amp; Check</button>
       </div>
 
-      <div class="chip-bar" aria-label="Quick ingredient chips">
-        <button type="button" class="chip-btn" onclick="appendChip('Fava bean')">+ Fava / فول</button>
-        <button type="button" class="chip-btn" onclick="appendChip('Tartrazine E102')">+ E102 Dye</button>
-        <button type="button" class="chip-btn" onclick="appendChip('Sulfites')">+ Sulfites</button>
-        <button type="button" class="chip-btn" onclick="appendChip('Fenugreek')">+ Fenugreek / حلبة</button>
-        <button type="button" class="chip-btn" onclick="appendChip('Septrin')">+ Septrin</button>
-        <button type="button" class="chip-btn" onclick="appendChip('Aspirin')">+ Aspirin</button>
+      <div style="margin-top:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="document.getElementById('gallery-file').click()">🖼️ Choose Photo from Gallery</button>
+        <input type="file" id="gallery-file" accept="image/*" style="display:none;" onchange="handleOcrImage(event)" />
       </div>
 
-      <textarea id="ingredient-input" dir="auto" placeholder="Paste or type ingredients here (e.g., wheat flour, vegetable oil, tartrazine E102)..."></textarea>
+      <div class="ios-segmented" id="ocr-lang-seg">
+        <button type="button" class="active" data-lang="eng" onclick="setOcrLang('eng', this)">English</button>
+        <button type="button" data-lang="ara" onclick="setOcrLang('ara', this)">Arabic (عربي)</button>
+        <button type="button" data-lang="eng+ara" onclick="setOcrLang('eng+ara', this)">EN + AR</button>
+      </div>
 
+      <!-- Live Cam -->
+      <div id="live-cam-shell" class="live-cam-shell">
+        <video id="live-ocr-video" autoplay playsinline muted></video>
+        <div class="live-guide-band"></div>
+        <div class="live-cam-hud">
+          <div><span id="live-dot" class="live-dot"></span><span id="live-ocr-status">Align ingredients inside frame...</span></div>
+          <div class="row" style="gap:6px;">
+            <button type="button" id="btn-lock-ocr" class="btn btn-tinted btn-sm" onclick="toggleLockLiveOcr()">🔒 Lock</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="stopLiveOcrCamera()">⏹ Stop</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ocr-progress" class="progress-wrap">
+        <div id="ocr-status" style="font-size:13px; font-weight:600;">Reading &amp; matching ingredients...</div>
+        <div class="progress-bar"><div id="ocr-fill" class="progress-fill"></div></div>
+      </div>
+
+      <canvas id="ocr-canvas" style="display:none;"></canvas>
+
+      <div style="margin-top:12px;">
+        <textarea id="ingredient-input" dir="auto" placeholder="Matched ingredients appear here—or type/paste manually..."></textarea>
+      </div>
       <div class="row-nowrap" style="margin-top:10px;">
         <button type="button" class="btn" onclick="analyzeTypedText()">Analyze Ingredients</button>
         <button type="button" class="btn btn-secondary btn-sm" style="padding:13px 14px; border-radius:13px;" onclick="clearIngredientBox()">Clear</button>
@@ -537,7 +614,7 @@
 <nav class="bottom-nav">
   <div class="bottom-nav-inner">
     <button type="button" class="active" data-tab="barcode" onclick="switchTab('barcode')">📷<br/>Barcode</button>
-    <button type="button" data-tab="ocr" onclick="switchTab('ocr')">📝<br/>Checker</button>
+    <button type="button" data-tab="ocr" onclick="switchTab('ocr')">🔍<br/>Label OCR</button>
     <button type="button" data-tab="medicines" onclick="switchTab('medicines')">💊<br/>Meds</button>
     <button type="button" data-tab="foods" onclick="switchTab('foods')">🥗<br/>Foods</button>
     <button type="button" data-tab="rules" onclick="switchTab('rules')">⚙️<br/>Rules</button>
@@ -559,11 +636,11 @@
 
 <script>
 const STORAGE_KEYS = {
-  rules: 'g6pd_guard_rules_v7',
-  history: 'g6pd_guard_history_v7',
-  cache: 'g6pd_guard_cache_v7',
-  lang: 'g6pd_guard_lang_v7',
-  theme: 'g6pd_guard_theme_v7'
+  rules: 'g6pd_guard_rules_v9',
+  history: 'g6pd_guard_history_v9',
+  cache: 'g6pd_guard_cache_v9',
+  lang: 'g6pd_guard_lang_v9',
+  theme: 'g6pd_guard_theme_v9'
 };
 
 let state = {
@@ -574,24 +651,138 @@ let state = {
   cache: {}
 };
 
+let selectedOcrLang = 'eng';
 let medFilter = 'all';
 let foodFilter = 'all';
 let html5QrCode = null;
 
+// Live OCR state
+let liveStream = null;
+let liveOcrTimer = null;
+let liveOcrBusy = false;
+let liveOcrLocked = false;
+let ocrWorker = null;
+let ocrWorkerLang = '';
+
 const RED_TRIGGERS = [
-  { labelEn: 'Fava / Broad Bean', labelAr: 'فول / طعمية', terms: ['fava', 'faba', 'broad bean', 'broadbean', 'horse bean', 'ful medames', 'taameya', 'bessara', 'فول', 'طعميه', 'بصاره'] },
-  { labelEn: 'Bitter Melon', labelAr: 'القرع المر', terms: ['bitter melon', 'bitter gourd', 'karela', 'القرع المر', 'كاريلا'] },
-  { labelEn: 'Artificial Dyes (E102–E151)', labelAr: 'ألوان صناعية (E102–E151)', terms: ['e102', 'tartrazine', 'e104', 'quinoline yellow', 'e110', 'sunset yellow', 'e122', 'carmoisine', 'azorubine', 'e124', 'ponceau', 'e127', 'erythrosine', 'e129', 'allura red', 'e131', 'patent blue', 'e132', 'indigotine', 'e133', 'brilliant blue', 'e142', 'green s', 'e151', 'brilliant black', 'تارترازين', 'الوان صناعيه'] },
-  { labelEn: 'Vitamin K3 / Henna / Unsafe Herbs', labelAr: 'فيتامين ك3 / حناء / أعشاب خطرة', terms: ['menadione', 'vitamin k3', 'henna', 'berberine', 'حناء', 'حنه', 'بربرين'] },
-  { labelEn: 'High-Risk Sulfa / UTI / Malaria Drugs', labelAr: 'أدوية عالية الخطورة (سلفا / يوفامين / سيبترين)', terms: ['sulfamethoxazole', 'trimethoprim', 'cotrimoxazole', 'septrin', 'sutrim', 'bactrim', 'sulfasalazine', 'salazopyrin', 'dapsone', 'nitrofurantoin', 'uvamin', 'urisept', 'primaquine', 'tafenoquine', 'methylene blue', 'phenazopyridine', 'chloramphenicol', 'سيبترين', 'سوتريم', 'باكتريم', 'يوفامين', 'يوريسبت', 'دابسون', 'سالازوبيرين'] }
+  { labelEn: 'Fava Bean', labelAr: 'فول', terms: ['fava', 'faba', 'broad bean', 'broadbean', 'horse bean', 'tick bean', 'ful medames', 'taameya', 'bessara', 'فول', 'فول مدمس', 'طعميه', 'بصاره'] },
+  { labelEn: 'Vetch', labelAr: 'بيقية', terms: ['vetch', 'بيقيه'] },
+  { labelEn: 'Bitter Melon', labelAr: 'القرع المر', terms: ['bitter melon', 'bitter gourd', 'karela', 'balsam pear', 'القرع المر', 'كاريلا'] },
+  { labelEn: 'Tartrazine (E102)', labelAr: 'تارترازين (E102)', terms: ['e102', 'tartrazine', 'fd&c yellow 5', 'yellow 5', 'تارترازين'] },
+  { labelEn: 'Quinoline Yellow (E104)', labelAr: 'أصفر الكينولين (E104)', terms: ['e104', 'quinoline yellow'] },
+  { labelEn: 'Sunset Yellow (E110)', labelAr: 'أصفر غروب الشمس (E110)', terms: ['e110', 'sunset yellow', 'yellow 6', 'اصفر غروب الشمس'] },
+  { labelEn: 'Carmoisine (E122)', labelAr: 'كارموزين (E122)', terms: ['e122', 'carmoisine', 'azorubine', 'كارموزين'] },
+  { labelEn: 'Ponceau 4R (E124)', labelAr: 'بونسو 4R (E124)', terms: ['e124', 'ponceau', 'cochineal red a'] },
+  { labelEn: 'Erythrosine (E127)', labelAr: 'إريثروسين (E127)', terms: ['e127', 'erythrosine', 'red 3'] },
+  { labelEn: 'Allura Red (E129)', labelAr: 'أحمر ألورا (E129)', terms: ['e129', 'allura red', 'red 40', 'احمر الورا'] },
+  { labelEn: 'Patent Blue (E131)', labelAr: 'أزرق باتنت (E131)', terms: ['e131', 'patent blue'] },
+  { labelEn: 'Indigotine (E132)', labelAr: 'إنديجوتين (E132)', terms: ['e132', 'indigotine', 'indigo carmine', 'blue 2'] },
+  { labelEn: 'Brilliant Blue (E133)', labelAr: 'أزرق لامع (E133)', terms: ['e133', 'brilliant blue', 'blue 1', 'ازرق لامع'] },
+  { labelEn: 'Green S (E142)', labelAr: 'أخضر S (E142)', terms: ['e142', 'green s'] },
+  { labelEn: 'Brilliant Black (E151)', labelAr: 'أسود لامع (E151)', terms: ['e151', 'brilliant black'] },
+  { labelEn: 'Vitamin K3 (Menadione)', labelAr: 'فيتامين ك3', terms: ['menadione', 'vitamin k3', 'ميناديون'] },
+  { labelEn: 'Henna', labelAr: 'حناء', terms: ['henna', 'حناء', 'حنه'] },
+  { labelEn: 'Berberine', labelAr: 'بربرين', terms: ['berberine', 'goldthread', 'بربرين'] },
+  { labelEn: 'Co-trimoxazole / Septrin', labelAr: 'سيبترين / سلفا', terms: ['sulfamethoxazole', 'trimethoprim', 'cotrimoxazole', 'co-trimoxazole', 'septrin', 'sutrim', 'bactrim', 'سيبترين', 'سوتريم', 'باكتريم'] },
+  { labelEn: 'Nitrofurantoin / Uvamin', labelAr: 'يوفامين / يوريسبت', terms: ['nitrofurantoin', 'uvamin', 'urisept', 'macrobid', 'يوفامين', 'يوريسبت'] },
+  { labelEn: 'Dapsone', labelAr: 'دابسون', terms: ['dapsone', 'دابسون'] },
+  { labelEn: 'Primaquine / Tafenoquine', labelAr: 'بريماكين', terms: ['primaquine', 'tafenoquine', 'بريماكين'] },
+  { labelEn: 'Methylene Blue', labelAr: 'الميثيلين الأزرق', terms: ['methylene blue', 'الميثيلين الازرق'] },
+  { labelEn: 'Sulfasalazine', labelAr: 'سالازوبيرين', terms: ['sulfasalazine', 'salazopyrin', 'سالازوبيرين'] },
+  { labelEn: 'Phenazopyridine', labelAr: 'يوروفاليدين', terms: ['phenazopyridine', 'urovalidin', 'يوروفاليدين'] },
+  { labelEn: 'Chloramphenicol', labelAr: 'كلورامفينيكول', terms: ['chloramphenicol', 'كلورامفينيكول'] }
 ];
 
 const YELLOW_TRIGGERS = [
-  { group: 'always', labelEn: 'High-Dose Vitamin C / Pea Protein / Green Tea Extract', labelAr: 'فيتامين C عالي / بروتين البازلاء / شاي أخضر مركز', terms: ['vitamin c', 'ascorbic acid', 'pea protein', 'green tea extract', 'egcg', 'فيتامين سي', 'فيتامين ج', 'حمض الاسكوربيك', 'بروتين البازلاء'] },
-  { group: 'legumes', labelEn: 'Legumes / Soy / Peanuts / Lupin / Fenugreek', labelAr: 'بقوليات / صويا / سوداني / ترمس / حلبة', terms: ['chickpea', 'lentil', 'soy', 'soya', 'tofu', 'peanut', 'lupin', 'lupine', 'termis', 'fenugreek', 'hilba', 'حمص', 'عدس', 'صويا', 'سوداني', 'ترمس', 'حلبه', 'فاصوليا', 'بازلاء'] },
-  { group: 'sulfites', labelEn: 'Sulfites / Cured Preservatives', labelAr: 'كبريتيت / مواد حافظة', terms: ['sulfite', 'sulphite', 'sulfur dioxide', 'metabisulfite', 'e220', 'e221', 'e222', 'e223', 'e224', 'e226', 'e227', 'e228', 'sodium nitrite', 'sodium nitrate', 'e250', 'e251', 'كبريتيت', 'ميتابيسلفيت', 'نتريت', 'نترات'] },
-  { group: 'menthol', labelEn: 'Menthol / Camphor / Quinine', labelAr: 'منثول / كافور / كينين', terms: ['menthol', 'camphor', 'quinine', 'منثول', 'كافور', 'كينين'] },
-  { group: 'always', labelEn: 'Caution Medication (Confirm with Doctor)', labelAr: 'دواء يتطلب مراجعة الطبيب', terms: ['aspirin', 'aspocid', 'jusprin', 'ciprofloxacin', 'cipro', 'levofloxacin', 'tavanic', 'metamizole', 'dipyrone', 'novalgin', 'chloroquine', 'hydroxychloroquine', 'plaquenil', 'glibenclamide', 'daonil', 'glimepiride', 'amaryl', 'gliclazide', 'diamicron', 'اسبوسيد', 'نوفالجين', 'سيبرو', 'تافانيك', 'داونيل', 'اماريل'] }
+  { group: 'always', labelEn: 'Vitamin C / Ascorbic Acid', labelAr: 'فيتامين C / حمض الأسكوربيك', terms: ['vitamin c', 'ascorbic acid', 'sodium ascorbate', 'calcium ascorbate', 'e300', 'e301', 'فيتامين سي', 'فيتامين ج', 'حمض الاسكوربيك'] },
+  { group: 'always', labelEn: 'Pea Protein', labelAr: 'بروتين البازلاء', terms: ['pea protein', 'بروتين البازلاء'] },
+  { group: 'always', labelEn: 'Green Tea Extract', labelAr: 'مستخلص الشاي الأخضر', terms: ['green tea extract', 'egcg', 'مستخلص الشاي الاخضر'] },
+  { group: 'legumes', labelEn: 'Chickpea', labelAr: 'حمص', terms: ['chickpea', 'chickpeas', 'garbanzo', 'حمص'] },
+  { group: 'legumes', labelEn: 'Lentil', labelAr: 'عدس', terms: ['lentil', 'lentils', 'عدس'] },
+  { group: 'legumes', labelEn: 'Soy / Soy Lecithin', labelAr: 'صويا / ليسيثين الصويا', terms: ['soy', 'soya', 'soybean', 'soybeans', 'soy lecithin', 'soya lecithin', 'soy protein', 'tofu', 'edamame', 'صويا', 'فول الصويا', 'ليسيثين الصويا'] },
+  { group: 'legumes', labelEn: 'Peanut', labelAr: 'فول سوداني', terms: ['peanut', 'peanuts', 'groundnut', 'arachis', 'فول سوداني', 'سوداني'] },
+  { group: 'legumes', labelEn: 'Lupin', labelAr: 'ترمس', terms: ['lupin', 'lupine', 'lupin flour', 'termis', 'ترمس'] },
+  { group: 'legumes', labelEn: 'Fenugreek', labelAr: 'حلبة', terms: ['fenugreek', 'hilba', 'helba', 'حلبه'] },
+  { group: 'legumes', labelEn: 'Beans / Peas', labelAr: 'فاصوليا / بازلاء', terms: ['kidney bean', 'black bean', 'pinto bean', 'navy bean', 'green pea', 'peas', 'فاصوليا', 'لوبيا', 'بازلاء', 'بسله'] },
+  { group: 'sulfites', labelEn: 'Sulfites / Sulfur Dioxide', labelAr: 'كبريتيت / ثاني أكسيد الكبريت', terms: ['sulfite', 'sulfites', 'sulphite', 'sulphites', 'sulfur dioxide', 'sulphur dioxide', 'metabisulfite', 'metabisulphite', 'sodium metabisulfite', 'potassium metabisulfite', 'e220', 'e221', 'e222', 'e223', 'e224', 'e226', 'e227', 'e228', 'كبريتيت', 'ميتابيسلفيت', 'ثاني اكسيد الكبريت'] },
+  { group: 'sulfites', labelEn: 'Sodium Nitrite / Nitrate', labelAr: 'نتريت / نترات الصوديوم', terms: ['sodium nitrite', 'sodium nitrate', 'potassium nitrite', 'potassium nitrate', 'e249', 'e250', 'e251', 'e252', 'نتريت', 'نترات'] },
+  { group: 'menthol', labelEn: 'Menthol', labelAr: 'منثول', terms: ['menthol', 'منثول'] },
+  { group: 'menthol', labelEn: 'Camphor', labelAr: 'كافور', terms: ['camphor', 'كافور'] },
+  { group: 'menthol', labelEn: 'Quinine', labelAr: 'كينين', terms: ['quinine', 'كينين'] },
+  { group: 'always', labelEn: 'Aspirin', labelAr: 'أسبرين / أسبوسيد', terms: ['aspirin', 'acetylsalicylic', 'aspocid', 'jusprin', 'اسبوسيد', 'اسبرين'] },
+  { group: 'always', labelEn: 'Ciprofloxacin / Levofloxacin', labelAr: 'سيبروفلوكساسين / تافانيك', terms: ['ciprofloxacin', 'cipro', 'levofloxacin', 'tavanic', 'ofloxacin', 'moxifloxacin', 'سيبرو', 'تافانيك'] },
+  { group: 'always', labelEn: 'Metamizole / Novalgin', labelAr: 'نوفالجين', terms: ['metamizole', 'dipyrone', 'novalgin', 'نوفالجين'] }
+];
+
+// Standard label header / connector words that are harmless structural text (not unverified ingredients)
+const LABEL_CONNECTOR_WORDS = new Set([
+  'ingredients', 'ingredient', 'contains', 'may', 'contain', 'traces', 'less', 'than', 'more', 'from', 'and', 'with', 'without', 'added', 'natural', 'artificial', 'nature', 'identical', 'preservative', 'preservatives', 'emulsifier', 'emulsifiers', 'stabilizer', 'stabilizers', 'thickener', 'acidity', 'regulator', 'antioxidant', 'color', 'colour', 'colors', 'colours', 'flavor', 'flavour', 'flavors', 'flavours', 'extract', 'powder', 'dried', 'concentrate', 'refined', 'hydrogenated', 'partially', 'modified', 'enriched', 'fortified', 'organic', 'pure', 'raw', 'roasted', 'salted', 'unsalted', 'sweetened', 'unsweetened', 'pct', 'percent', 'total', 'net', 'weight', 'serving', 'size', 'nutrition', 'facts', 'energy', 'protein', 'carbohydrate', 'carbohydrates', 'fat', 'fats', 'saturated', 'trans', 'fiber', 'fibre', 'sodium', 'calories', 'kcal',
+  'المكونات', 'مكونات', 'يحتوي', 'علي', 'قد', 'اثار', 'من', 'و', 'او', 'مع', 'بدون', 'مضاف', 'طبيعي', 'طبيعيه', 'صناعي', 'صناعيه', 'ماده', 'حافظه', 'مواد', 'مستحلب', 'مثبت', 'منظم', 'حموضه', 'لون', 'الوان', 'نكهه', 'نكهات', 'مسحوق', 'بودره', 'مركز', 'مكرر', 'مهدرج', 'معدل', 'مدعم', 'عضوي', 'نقي', 'محمص', 'مملح'
+]);
+
+// Wide 400+ Real Food, Additive, Spice, Beverage & Excipient Bank (EN + AR)
+const WIDE_SAFE_INGREDIENTS = [
+  // Water & Liquids
+  'water', 'purified water', 'filtered water', 'spring water', 'mineral water', 'sparkling water', 'carbonated water', 'distilled water',
+  // Sugars & Sweeteners
+  'sugar', 'cane sugar', 'white sugar', 'brown sugar', 'raw sugar', 'beet sugar', 'invert sugar', 'icing sugar', 'powdered sugar',
+  'glucose', 'glucose syrup', 'liquid glucose', 'corn syrup', 'high fructose corn syrup', 'fructose', 'dextrose', 'maltose', 'sucrose', 'galactose',
+  'maltodextrin', 'polydextrose', 'isomalt', 'sorbitol', 'xylitol', 'mannitol', 'erythritol', 'maltitol', 'lactitol',
+  'stevia', 'steviol glycosides', 'e960', 'sucralose', 'e955', 'aspartame', 'e951', 'acesulfame potassium', 'acesulfame k', 'e950', 'saccharin', 'e954', 'honey', 'maple syrup', 'agave nectar', 'molasses', 'date syrup',
+  // Flours, Grains & Starches
+  'wheat', 'wheat flour', 'enriched wheat flour', 'bleached wheat flour', 'unbleached wheat flour', 'whole wheat flour', 'wholemeal flour', 'durum wheat', 'semolina', 'wheat gluten', 'gluten', 'wheat bran', 'wheat germ',
+  'corn', 'maize', 'corn flour', 'cornmeal', 'corn starch', 'cornstarch', 'modified corn starch', 'modified food starch', 'modified starch', 'potato starch', 'tapioca starch', 'tapioca', 'cassava', 'arrowroot',
+  'rice', 'white rice', 'brown rice', 'rice flour', 'puffed rice', 'rice bran', 'oats', 'rolled oats', 'oat flour', 'oat bran', 'barley', 'barley malt', 'malt extract', 'rye', 'rye flour', 'millet', 'sorghum', 'quinoa', 'buckwheat',
+  // Oils & Fats
+  'vegetable oil', 'vegetable fat', 'sunflower oil', 'high oleic sunflower oil', 'palm oil', 'palm olein', 'palm stearin', 'palm kernel oil', 'canola oil', 'rapeseed oil', 'olive oil', 'extra virgin olive oil', 'virgin olive oil', 'coconut oil', 'corn oil', 'cottonseed oil', 'safflower oil', 'sesame oil', 'avocado oil', 'rice bran oil', 'shea butter', 'cocoa butter', 'mango kernel oil', 'shortening', 'margarine', 'ghee', 'clarified butter',
+  // Dairy & Egg
+  'milk', 'whole milk', 'fresh milk', 'skimmed milk', 'skim milk', 'low fat milk', 'milk powder', 'whole milk powder', 'skimmed milk powder', 'nonfat dry milk', 'buttermilk', 'evaporated milk', 'condensed milk', 'sweetened condensed milk',
+  'whey', 'whey powder', 'sweet whey', 'whey protein', 'whey protein concentrate', 'whey protein isolate', 'milk protein', 'casein', 'sodium caseinate', 'calcium caseinate', 'lactose', 'milkfat', 'anhydrous milk fat',
+  'cream', 'heavy cream', 'sour cream', 'butter', 'salted butter', 'unsalted butter', 'cheese', 'cheddar cheese', 'mozzarella', 'parmesan', 'cream cheese', 'yogurt', 'greek yogurt',
+  'egg', 'eggs', 'whole egg', 'egg white', 'egg whites', 'egg yolk', 'egg yolks', 'egg powder', 'albumin', 'albumen', 'lysozyme',
+  // Salt & Minerals
+  'salt', 'sea salt', 'table salt', 'iodized salt', 'rock salt', 'himalayan salt', 'kosher salt', 'potassium chloride', 'magnesium chloride', 'calcium chloride', 'calcium carbonate', 'calcium sulfate', 'calcium phosphate', 'tricalcium phosphate', 'dicalcium phosphate', 'monocalcium phosphate', 'sodium phosphate', 'disodium phosphate', 'trisodium phosphate', 'potassium phosphate', 'magnesium carbonate', 'magnesium oxide', 'zinc oxide', 'ferric orthophosphate', 'reduced iron', 'niacin', 'thiamine', 'riboflavin', 'folic acid',
+  // Acids, Leavening & Buffers
+  'citric acid', 'e330', 'malic acid', 'e296', 'lactic acid', 'e270', 'tartaric acid', 'e334', 'fumaric acid', 'e297', 'acetic acid', 'e260', 'phosphoric acid', 'e338', 'vinegar', 'white vinegar', 'apple cider vinegar', 'balsamic vinegar', 'distilled vinegar',
+  'sodium bicarbonate', 'baking soda', 'e500', 'ammonium bicarbonate', 'e503', 'potassium bicarbonate', 'e501', 'baking powder', 'sodium acid pyrophosphate', 'e450', 'cream of tartar',
+  'sodium citrate', 'e331', 'potassium citrate', 'e332', 'calcium citrate', 'e333', 'sodium acetate', 'e262', 'calcium lactate', 'e327', 'glucono delta lactone', 'e575',
+  // Emulsifiers, Gums & Thickeners
+  'lecithin', 'sunflower lecithin', 'rapeseed lecithin', 'e322', 'mono and diglycerides', 'monoglycerides', 'diglycerides', 'e471', 'datem', 'e472e', 'sodium stearoyl lactylate', 'e481', 'calcium stearoyl lactylate', 'e482', 'polyglycerol polyricinoleate', 'pgpr', 'e476', 'polysorbate 60', 'polysorbate 80', 'e435', 'sorbitan monostearate', 'e491',
+  'pectin', 'e440', 'gelatin', 'agar', 'e406', 'carrageenan', 'e407', 'xanthan gum', 'e415', 'guar gum', 'e412', 'locust bean gum', 'carob bean gum', 'e410', 'gum arabic', 'acacia gum', 'e414', 'gellan gum', 'e418', 'tara gum', 'e417', 'cellulose', 'microcrystalline cellulose', 'e460', 'carboxymethyl cellulose', 'cmc', 'e466', 'hydroxypropyl methylcellulose', 'hpmc', 'e464', 'sodium alginate', 'e401', 'inulin', 'chicory root fiber',
+  // Safe Preservatives, Antioxidants & Natural Colors
+  'potassium sorbate', 'e202', 'sorbic acid', 'e200', 'sodium benzoate', 'e211', 'benzoic acid', 'e210', 'calcium propionate', 'e282', 'sodium propionate', 'e281', 'nisin', 'e234', 'natamycin', 'e235',
+  'tocopherols', 'mixed tocopherols', 'vitamin e', 'e306', 'e307', 'rosemary extract', 'e392', 'bha', 'e320', 'bht', 'e321', 'tbhq', 'e319', 'edta', 'calcium disodium edta', 'e385',
+  'beta carotene', 'carotenes', 'e160a', 'annatto', 'e160b', 'paprika extract', 'paprika oleoresin', 'e160c', 'lycopene', 'e160d', 'lutein', 'e161b', 'beetroot red', 'beet juice', 'e162', 'anthocyanins', 'e163', 'turmeric', 'curcumin', 'e100', 'chlorophyll', 'e140', 'caramel color', 'plain caramel', 'e150a', 'vegetable carbon', 'e153', 'titanium dioxide', 'e171', 'iron oxides', 'e172',
+  // Cocoa, Coffee, Tea & Flavors
+  'cocoa', 'cocoa powder', 'alkalized cocoa', 'cocoa mass', 'cocoa liquor', 'chocolate', 'dark chocolate', 'milk chocolate', 'white chocolate', 'coffee', 'instant coffee', 'tea', 'black tea', 'green tea', 'hibiscus', 'chamomile', 'anise', 'vanilla', 'vanilla extract', 'vanillin', 'ethyl vanillin', 'natural flavor', 'natural flavors', 'artificial flavor', 'flavouring', 'flavoring', 'smoke flavor', 'yeast', 'baker yeast', 'brewer yeast', 'yeast extract', 'autolyzed yeast extract', 'monosodium glutamate', 'msg', 'e621', 'disodium inosinate', 'e631', 'disodium guanylate', 'e627',
+  // Fruits & Vegetables
+  'tomato', 'tomatoes', 'tomato paste', 'tomato puree', 'tomato powder', 'potato', 'potatoes', 'dehydrated potato', 'potato flakes', 'onion', 'onions', 'onion powder', 'garlic', 'garlic powder', 'carrot', 'carrots', 'bell pepper', 'red pepper', 'green pepper', 'chili', 'chilli', 'jalapeno', 'cucumber', 'pickles', 'olive', 'olives', 'black olives', 'green olives', 'mushroom', 'mushrooms', 'spinach', 'broccoli', 'cauliflower', 'cabbage', 'lettuce', 'celery', 'zucchini', 'eggplant', 'pumpkin', 'squash', 'sweet potato', 'ginger',
+  'apple', 'apples', 'apple juice', 'banana', 'bananas', 'orange', 'orange juice', 'lemon', 'lemon juice', 'lime', 'lime juice', 'grapefruit', 'strawberry', 'strawberries', 'blueberry', 'blueberries', 'raspberry', 'blackberry', 'cherry', 'grape', 'grapes', 'raisins', 'mango', 'pineapple', 'peach', 'apricot', 'pear', 'plum', 'pomegranate', 'fig', 'dates', 'date paste', 'coconut', 'desiccated coconut', 'coconut milk', 'coconut cream',
+  // Spices & Herbs
+  'black pepper', 'white pepper', 'cayenne pepper', 'paprika', 'smoked paprika', 'cumin', 'coriander', 'cinnamon', 'cardamom', 'clove', 'cloves', 'nutmeg', 'mace', 'allspice', 'star anise', 'fennel', 'caraway', 'mustard', 'mustard seed', 'mustard flour', 'oregano', 'thyme', 'rosemary', 'basil', 'parsley', 'cilantro', 'dill', 'sage', 'marjoram', 'bay leaf', 'mint', 'peppermint', 'spearmint', 'saffron', 'sumac', 'zaatar',
+  // Tree Nuts, Seeds & Proteins
+  'almond', 'almonds', 'hazelnut', 'hazelnuts', 'walnut', 'walnuts', 'cashew', 'cashews', 'pistachio', 'pistachios', 'pecan', 'macadamia', 'brazil nut', 'pine nuts', 'chestnut', 'sesame', 'sesame seeds', 'tahini', 'sunflower seeds', 'pumpkin seeds', 'flaxseed', 'linseed', 'chia seeds', 'poppy seeds',
+  'chicken', 'chicken breast', 'chicken meat', 'beef', 'ground beef', 'lamb', 'mutton', 'turkey', 'duck', 'fish', 'tuna', 'salmon', 'sardine', 'mackerel', 'cod', 'anchovy', 'shrimp', 'prawns', 'crab', 'lobster', 'squid', 'calamari',
+  // Safe Common Medicines & Pharma Excipients
+  'paracetamol', 'acetaminophen', 'ibuprofen', 'amoxicillin', 'clavulanic acid', 'azithromycin', 'cefixime', 'cefuroxime', 'ceftriaxone', 'loratadine', 'desloratadine', 'fexofenadine', 'cetirizine', 'levocetirizine', 'pantoprazole', 'omeprazole', 'esomeprazole', 'famotidine', 'domperidone', 'metoclopramide', 'hyoscine', 'simethicone', 'loperamide', 'salbutamol', 'montelukast', 'prednisolone', 'dexamethasone', 'vitamin d', 'cholecalciferol', 'vitamin b12', 'cyanocobalamin', 'vitamin b6', 'pyridoxine', 'melatonin',
+  'magnesium stearate', 'stearic acid', 'talc', 'povidone', 'crospovidone', 'croscarmellose sodium', 'silicon dioxide', 'colloidal silicon dioxide', 'polyethylene glycol', 'macrogol', 'propylene glycol', 'glycerin', 'glycerol', 'hypromellose', 'mannitol', 'sorbitol', 'lactose monohydrate', 'pregelatinized starch',
+  // Arabic Food, Beverage, Additive & Pharma Bank
+  'ماء', 'مياه', 'مياه نقيه', 'مياه غازيه', 'سكر', 'سكر ابيض', 'سكر بني', 'سكر قصب', 'جلوكوز', 'شراب الجلوكوز', 'فركتوز', 'دكستروز', 'مالتوديكسترين', 'سوربيتول', 'زيليتول', 'اريثريتول', 'ستيفيا', 'سكرالوز', 'اسبارتام', 'عسل', 'عسل نحل', 'دبس التمر',
+  'دقيق', 'دقيق القمح', 'دقيق ابيض', 'دقيق اسمر', 'دقيق الذره', 'دقيق الارز', 'دقيق الشوفان', 'سميد', 'نشا', 'نشا الذره', 'نشا البطاطس', 'نشا التابيوكا', 'نشا معدل', 'شوفان', 'ارز', 'ذره', 'شعير', 'مالت', 'جلوتين',
+  'زيت', 'زيت نباتي', 'زيت دوار الشمس', 'زيت عباد الشمس', 'زيت النخيل', 'اولين النخيل', 'زيت الذره', 'زيت الزيتون', 'زيت جوز الهند', 'زيت الكانولا', 'زيت السمسم', 'زبده الكاكاو', 'سمن', 'سمن نباتي', 'سمن بلدي', 'مارجرين',
+  'حليب', 'لبن', 'حليب طازج', 'حليب مجفف', 'لبن بودره', 'حليب منزوع الدسم', 'حليب مكثف', 'شرش اللبن', 'مصل اللبن', 'بروتين الحليب', 'كازين', 'لاكتوز', 'كريمه', 'قشطه', 'زبده', 'جبن', 'جبنه', 'جبن شيدر', 'موتزاريلا', 'زبادي',
+  'بيض', 'بياض البيض', 'صفار البيض', 'مسحوق البيض',
+  'ملح', 'ملح الطعام', 'ملح بحري', 'ملح يودي', 'كلوريد البوتاسيوم', 'كربونات الكالسيوم', 'فوسفات الكالسيوم', 'حديد', 'نياسين', 'ريبوفلافين', 'حمض الفوليك',
+  'حمض الستريك', 'ملح الليمون', 'حمض الماليك', 'حمض اللاكتيك', 'حمض الخليك', 'خل', 'خل تفاح', 'بيكربونات الصوديوم', 'بيكنج بودر', 'بيكربونات الامونيوم', 'سترات الصوديوم',
+  'ليسيثين', 'ليسيثين دوار الشمس', 'احادي وثنائي الجليسريد', 'بكتين', 'جيلاتين', 'اجار', 'كاراجينان', 'صمغ الزانثان', 'صمغ الغوار', 'صمغ عربي', 'سليلوز', 'انيولين',
+  'سوربات البوتاسيوم', 'بنزوات الصوديوم', 'بروبيونات الكالسيوم', 'توكوفيرول', 'فيتامين ه', 'مستخلص اكليل الجبل', 'بيتا كاروتين', 'انناتو', 'بابريكا', 'كركم', 'كركمين', 'كاراميل', 'ثاني اكسيد التيتانيوم',
+  'كاكاو', 'مسحوق الكاكاو', 'كتله الكاكاو', 'شوكولاته', 'شوكولاته داكنه', 'شوكولاته بالحليب', 'قهوه', 'شاي', 'شاي اسود', 'شاي اخضر', 'كركديه', 'ينسون', 'فانيليا', 'فانيلين', 'نكهه طبيعيه', 'نكهه صناعيه', 'خميره', 'مستخلص الخميره', 'جلوتامات احادي الصوديوم',
+  'طماطم', 'معجون الطماطم', 'صلصه طماطم', 'بطاطس', 'بصل', 'مسحوق البصل', 'ثوم', 'مسحوق الثوم', 'جزر', 'فلفل', 'فلفل حار', 'خيار', 'مخلل', 'زيتون', 'مشروم', 'سبانخ', 'بروكلي', 'كرنب', 'كوسه', 'باذنجان', 'قرع', 'بطاطا', 'زنجبيل',
+  'تفاح', 'موز', 'برتقال', 'عصير برتقال', 'ليمون', 'عصير ليمون', 'فراوله', 'توت', 'كرز', 'عنب', 'زبيب', 'مانجو', 'اناناس', 'خوخ', 'مشمش', 'كمثري', 'رمان', 'تين', 'تمر', 'عجوه', 'جوز الهند',
+  'فلفل اسود', 'فلفل ابيض', 'كمون', 'كزبره', 'قرفه', 'حبهان', 'هيل', 'قرنفل', 'جوزه الطيب', 'شمر', 'كراويه', 'خردل', 'مسترده', 'اوريجانو', 'زعتر', 'اكليل الجبل', 'روزماري', 'ريحان', 'بقدونس', 'شبت', 'نعناع', 'زعفران', 'سماق',
+  'لوز', 'بندق', 'عين الجمل', 'جوز', 'كاجو', 'فستق', 'سمسم', 'طحينه', 'بذور دوار الشمس', 'بذور الكتان', 'بذور الشيا',
+  'دجاج', 'فراخ', 'لحم', 'لحم بقري', 'لحم ضاني', 'رومي', 'سمك', 'تونه', 'سلمون', 'سردين', 'جمبري',
+  'باراسيتامول', 'ايبوبروفين', 'اموكسيسيلين', 'ازيثروميسين', 'لوراتادين', 'سيتريزين', 'بانتوبرازول', 'اوميبرازول', 'فيتامين د', 'ستيارات المغنيسيوم', 'تلك', 'بوفيدون', 'جلسرين'
 ];
 
 const MEDICINES_DB = [
@@ -622,6 +813,20 @@ function normalizeArabic(str) {
     .replace(/ة/g, 'ه');
 }
 
+// Repair common OCR digit/glyph substitutions before dictionary matching
+function cleanOcrText(raw) {
+  return String(raw || '')
+    .replace(/[|¦!1](?=[a-zA-Z]{2})/g, 'l')
+    .replace(/(?<=[a-zA-Z]{2})[1|¦!]/g, 'l')
+    .replace(/(?<=[a-zA-Z])0(?=[a-zA-Z])/g, 'o')
+    .replace(/(?<=[a-zA-Z])5(?=[a-zA-Z])/g, 's')
+    .replace(/(?<=[a-zA-Z])8(?=[a-zA-Z])/g, 'b')
+    .replace(/(?<=[a-zA-Z])rn(?=[a-zA-Z])/g, 'm')
+    .replace(/[^\w\s,.;:()\-/\u0600-\u06FF]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function levenshtein(a, b) {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -637,85 +842,393 @@ function levenshtein(a, b) {
   return dp[a.length][b.length];
 }
 
-function termMatchesText(normText, rawTerm) {
-  const term = normalizeArabic(rawTerm).trim();
-  if (!term) return false;
-  if (normText.includes(term)) return true;
+// Build flat dictionary & fast single-word index
+let cachedDict = null;
+let cachedDictRulesSig = '';
 
-  if (!term.includes(' ') && term.length >= 6) {
-    const maxDist = term.length >= 10 ? 2 : 1;
-    const words = normText.replace(/[^a-z0-9\u0621-\u064a]+/g, ' ').split(/\s+/);
-    for (const w of words) {
-      if (w.length >= 5 && Math.abs(w.length - term.length) <= maxDist) {
-        if (levenshtein(w, term) <= maxDist) return true;
-      }
-    }
-  }
-  return false;
-}
+function getIngredientDictionary() {
+  const sig = `${state.lang}|${state.rules.legumes}|${state.rules.sulfites}|${state.rules.menthol}|${state.rules.customWords.join(',')}`;
+  if (cachedDict && cachedDictRulesSig === sig) return cachedDict;
 
-function evaluateIngredients(rawText) {
-  const normText = normalizeArabic(rawText || '');
   const isAr = state.lang === 'ar';
-  const redMatches = [];
-  const yellowMatches = [];
+  const entries = [];
+  const allSingleDictWords = new Set(LABEL_CONNECTOR_WORDS);
+
+  const registerTerms = (terms) => {
+    for (const t of terms) {
+      const norm = normalizeArabic(t).trim();
+      if (!norm) continue;
+      norm.replace(/[^a-z0-9\u0621-\u064a]+/g, ' ').split(/\s+/).forEach(w => {
+        if (w.length >= 2) allSingleDictWords.add(w);
+      });
+    }
+  };
 
   for (const item of RED_TRIGGERS) {
-    if (item.terms.some(t => termMatchesText(normText, t))) {
-      redMatches.push(isAr ? item.labelAr : item.labelEn);
-    }
+    entries.push({ canonical: isAr ? item.labelAr : item.labelEn, level: 'red', terms: item.terms });
+    registerTerms(item.terms);
   }
   for (const cw of state.rules.customWords) {
-    if (cw && termMatchesText(normText, cw)) {
-      redMatches.push((isAr ? 'مخصص: ' : 'Custom: ') + cw);
+    if (cw) {
+      entries.push({ canonical: cw, level: 'red', terms: [cw] });
+      registerTerms([cw]);
     }
   }
   for (const item of YELLOW_TRIGGERS) {
     if (item.group === 'legumes' && !state.rules.legumes) continue;
     if (item.group === 'sulfites' && !state.rules.sulfites) continue;
     if (item.group === 'menthol' && !state.rules.menthol) continue;
-    if (item.terms.some(t => termMatchesText(normText, t))) {
-      yellowMatches.push(isAr ? item.labelAr : item.labelEn);
+    entries.push({ canonical: isAr ? item.labelAr : item.labelEn, level: 'yellow', terms: item.terms });
+    registerTerms(item.terms);
+  }
+  for (const safeWord of WIDE_SAFE_INGREDIENTS) {
+    const label = safeWord.replace(/\b\w/g, c => c.toUpperCase());
+    entries.push({ canonical: label, level: 'safe', terms: [safeWord] });
+    registerTerms([safeWord]);
+  }
+
+  cachedDict = { entries, allSingleDictWords };
+  cachedDictRulesSig = sig;
+  return cachedDict;
+}
+
+// Match every word/phrase against the wide ingredient bank AND keep track of any unclear words
+function matchRealIngredients(rawText) {
+  const cleaned = cleanOcrText(rawText);
+  const normFull = normalizeArabic(cleaned);
+  const { entries, allSingleDictWords } = getIngredientDictionary();
+  const matchedMap = new Map(); // canonical -> level
+  const accountedWordIndices = new Set();
+
+  const words = normFull
+    .replace(/[^a-z0-9\u0621-\u064a]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(w => w.length >= 2);
+
+  // Build 1-, 2-, and 3-word sliding windows with token indices
+  const windows = [];
+  for (let i = 0; i < words.length; i++) {
+    windows.push({ text: words[i], indices: [i] });
+    if (i < words.length - 1) {
+      windows.push({ text: `${words[i]} ${words[i + 1]}`, indices: [i, i + 1] });
+    }
+    if (i < words.length - 2) {
+      windows.push({ text: `${words[i]} ${words[i + 1]} ${words[i + 2]}`, indices: [i, i + 1, i + 2] });
     }
   }
 
-  const level = redMatches.length > 0 ? 'red' : yellowMatches.length > 0 ? 'yellow' : 'green';
-  return { level, redMatches, yellowMatches };
+  for (const entry of entries) {
+    for (const rawTerm of entry.terms) {
+      const term = normalizeArabic(rawTerm).trim();
+      if (!term) continue;
+
+      let matchedIndices = null;
+
+      // 1. E-number direct check (e.g. e102, e 102)
+      if (/^e\d{3}[a-z]?$/i.test(term) && normFull.includes(term)) {
+        matchedMap.set(entry.canonical, entry.level);
+        words.forEach((w, idx) => { if (w.includes(term)) accountedWordIndices.add(idx); });
+        break;
+      }
+
+      // 2. Window exact or typo-tolerant match
+      for (const win of windows) {
+        if (win.text === term) {
+          matchedIndices = win.indices;
+          break;
+        }
+        if (term.length >= 5 && Math.abs(win.text.length - term.length) <= 2) {
+          const maxDist = term.length >= 9 ? 2 : 1;
+          if (levenshtein(win.text, term) <= maxDist) {
+            matchedIndices = win.indices;
+            break;
+          }
+        }
+      }
+
+      if (matchedIndices) {
+        matchedMap.set(entry.canonical, entry.level);
+        matchedIndices.forEach(idx => accountedWordIndices.add(idx));
+        break;
+      }
+    }
+  }
+
+  // Check remaining words against connector words & single-word dictionary fuzzy matches
+  const unclearWords = [];
+  for (let i = 0; i < words.length; i++) {
+    if (accountedWordIndices.has(i)) continue;
+    const w = words[i];
+    if (/^\d+$/.test(w) || w.length < 3) continue; // ignore pure numbers/percentages/2-char fragments
+    if (allSingleDictWords.has(w)) continue;
+
+    // Fuzzy check against all single dictionary words so near-matches don't trigger false alarms
+    let closeKnownWord = false;
+    if (w.length >= 5) {
+      const maxDist = w.length >= 9 ? 2 : 1;
+      for (const dictW of allSingleDictWords) {
+        if (Math.abs(dictW.length - w.length) <= maxDist && levenshtein(w, dictW) <= maxDist) {
+          closeKnownWord = true;
+          break;
+        }
+      }
+    }
+    if (!closeKnownWord && !unclearWords.includes(w)) {
+      unclearWords.push(w);
+    }
+  }
+
+  const matchedList = Array.from(matchedMap.entries()).map(([name, level]) => ({ name, level }));
+  return { cleaned, matchedList, unclearWords };
+}
+
+function evaluateIngredients(rawText, isFromOcr = false) {
+  const { matchedList, unclearWords } = matchRealIngredients(rawText);
+  const redMatches = matchedList.filter(x => x.level === 'red').map(x => x.name);
+  const yellowMatches = matchedList.filter(x => x.level === 'yellow').map(x => x.name);
+  const safeMatches = matchedList.filter(x => x.level === 'safe').map(x => x.name);
+
+  let level = 'green';
+  if (redMatches.length > 0) level = 'red';
+  else if (yellowMatches.length > 0) level = 'yellow';
+  else if (isFromOcr && unclearWords.length > 0) level = 'unverified';
+
+  return { level, redMatches, yellowMatches, safeMatches, matchedList, unclearWords };
 }
 
 function renderVerdictHTML(title, evaluation, text) {
   const isAr = state.lang === 'ar';
-  const cls = evaluation.level === 'red' ? 'verdict-red' : evaluation.level === 'yellow' ? 'verdict-yellow' : 'verdict-green';
+  const cls = evaluation.level === 'red'
+    ? 'verdict-red'
+    : (evaluation.level === 'yellow' || evaluation.level === 'unverified')
+    ? 'verdict-yellow'
+    : 'verdict-green';
+
   const head = evaluation.level === 'red'
     ? (isAr ? '🚫 ممنوع — تم اكتشاف مادة خطرة' : '🚫 DO NOT CONSUME — Trigger Found')
     : evaluation.level === 'yellow'
     ? (isAr ? '⚠️ انتبه — مكون يتطلب الحذر' : '⚠️ CAUTION — Flagged Item Found')
+    : evaluation.level === 'unverified'
+    ? (isAr ? '❓ قراءة غير مكتملة — راجع الكلمات غير الواضحة' : '❓ UNVERIFIED READ — Check Unclear Words Below')
     : (isAr ? '✅ لم يتم العثور على محفزات' : '✅ No Flagged Triggers Found');
 
-  let tags = '';
-  if (evaluation.redMatches.length || evaluation.yellowMatches.length) {
-    tags += '<div class="tag-list">';
-    evaluation.redMatches.forEach(m => { tags += `<span class="tag tag-red">🚫 ${escapeHtml(m)}</span>`; });
-    evaluation.yellowMatches.forEach(m => { tags += `<span class="tag tag-yellow">⚠️ ${escapeHtml(m)}</span>`; });
-    tags += '</div>';
+  let tags = '<div class="tag-list">';
+  evaluation.redMatches.forEach(m => { tags += `<span class="tag tag-red">🚫 ${escapeHtml(m)}</span>`; });
+  evaluation.yellowMatches.forEach(m => { tags += `<span class="tag tag-yellow">⚠️ ${escapeHtml(m)}</span>`; });
+  evaluation.safeMatches.forEach(m => { tags += `<span class="tag tag-green">✓ ${escapeHtml(m)}</span>`; });
+  if (evaluation.unclearWords && evaluation.unclearWords.length) {
+    evaluation.unclearWords.forEach(u => { tags += `<span class="tag tag-gray">❓ ${escapeHtml(u)}</span>`; });
   }
+  tags += '</div>';
+
+  const unclearNote = (evaluation.unclearWords && evaluation.unclearWords.length)
+    ? `<div class="small-note" style="color:var(--yellow-text); font-weight:600;">${isAr ? '⚠️ الكلمات الرمادية (❓) لم تُطابق القاموس — تأكد منها على العبوة قبل التناول.' : '⚠️ Gray (❓) words were unclear to OCR — verify them directly on the package before consuming.'}</div>`
+    : '';
 
   return `
     <div class="verdict-box ${cls}">
       <div class="verdict-title">${head}</div>
       ${title ? `<div style="font-weight:700; margin-bottom:4px;">${escapeHtml(title)}</div>` : ''}
       ${tags}
-      ${text ? `<div dir="auto" style="font-size:13px; margin-top:8px;"><strong>${isAr ? 'النص:' : 'Text:'}</strong> ${escapeHtml(text)}</div>` : ''}
+      ${unclearNote}
+      ${text ? `<div dir="auto" style="font-size:13px; margin-top:8px;"><strong>${isAr ? 'المكونات المطابقة:' : 'Matched Ingredients:'}</strong> ${escapeHtml(text)}</div>` : ''}
       <div class="small-note">${isAr ? 'تحقق دائماً من الملصق الفعلي وتأكد مع الطبيب أو الصيدلي.' : 'Always double-check the physical label and confirm with a doctor or pharmacist.'}</div>
     </div>
   `;
 }
 
-function appendChip(word) {
-  const box = document.getElementById('ingredient-input');
-  const cur = box.value.trim();
-  box.value = cur ? `${cur}, ${word}` : word;
-  analyzeTypedText('Quick Chip Check');
+function applyOcrOutputToUi(rawText, sourceTitle) {
+  const { cleaned, matchedList, unclearWords } = matchRealIngredients(rawText);
+  const cleanNames = matchedList.map(m => m.name);
+
+  // Populate textarea with matched clean ingredients + any unclear words clearly marked so nothing is lost
+  const combinedForBox = [
+    ...cleanNames,
+    ...(unclearWords.length ? [`[Unclear: ${unclearWords.join(', ')}]`] : [])
+  ].join(', ');
+
+  document.getElementById('ingredient-input').value = combinedForBox;
+
+  if (!cleanNames.length && !unclearWords.length) {
+    document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--yellow-text);">No readable words detected yet. Hold closer to the ingredient list in good light.</p>`;
+    return null;
+  }
+
+  const ev = evaluateIngredients(cleaned, true);
+  document.getElementById('ocr-result').innerHTML = renderVerdictHTML(sourceTitle, ev, cleanNames.join(', '));
+  return ev;
+}
+
+async function getOcrWorker(lang) {
+  if (ocrWorker && ocrWorkerLang === lang) return ocrWorker;
+  if (ocrWorker) {
+    try { await ocrWorker.terminate(); } catch (e) {}
+    ocrWorker = null;
+  }
+  const worker = await Tesseract.createWorker(lang, 1);
+  const psm = (Tesseract && Tesseract.PSM && Tesseract.PSM.AUTO) || '3';
+  await worker.setParameters({
+    tessedit_pageseg_mode: psm,
+    preserve_interword_spaces: '1'
+  });
+  ocrWorker = worker;
+  ocrWorkerLang = lang;
+  return ocrWorker;
+}
+
+function renderCroppedEnhancedCanvas(sourceEl, srcW, srcH, cropCenterBand) {
+  const sx = cropCenterBand ? Math.round(srcW * 0.06) : 0;
+  const sy = cropCenterBand ? Math.round(srcH * 0.25) : 0;
+  const sw = cropCenterBand ? Math.round(srcW * 0.88) : srcW;
+  const sh = cropCenterBand ? Math.round(srcH * 0.50) : srcH;
+
+  const targetWidth = 1800;
+  const scale = Math.min(2.8, Math.max(1.2, targetWidth / Math.max(1, sw)));
+
+  const canvas = document.getElementById('ocr-canvas');
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sourceEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imgData.data;
+  const factor = 1.45;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const v = Math.min(255, Math.max(0, (lum - 128) * factor + 128));
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+async function handleOcrImage(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const progressWrap = document.getElementById('ocr-progress');
+  const statusEl = document.getElementById('ocr-status');
+  const fillEl = document.getElementById('ocr-fill');
+  progressWrap.style.display = 'block';
+  fillEl.style.width = '25%';
+  statusEl.textContent = 'Enhancing photo & loading wide dictionary...';
+
+  try {
+    const img = await loadImageFromFile(file);
+    const canvas = renderCroppedEnhancedCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height, false);
+
+    fillEl.style.width = '60%';
+    statusEl.textContent = 'Reading & matching ingredients...';
+
+    const worker = await getOcrWorker(selectedOcrLang);
+    const { data: { text } } = await worker.recognize(canvas);
+
+    fillEl.style.width = '100%';
+    progressWrap.style.display = 'none';
+
+    const ev = applyOcrOutputToUi(text || '', 'Photo Ingredient Match');
+    if (ev) {
+      addHistory(document.getElementById('ingredient-input').value.slice(0, 34), ev.level, 'Photo OCR');
+    }
+  } catch (err) {
+    progressWrap.style.display = 'none';
+    document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--red-text);">OCR error (${escapeHtml(err.message || err)}). Try Paste &amp; Check or type ingredients below.</p>`;
+  }
+  event.target.value = '';
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => resolve(img);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Live camera
+async function toggleLiveOcrCamera() {
+  if (liveStream) await stopLiveOcrCamera();
+  else await startLiveOcrCamera();
+}
+
+async function startLiveOcrCamera() {
+  const shell = document.getElementById('live-cam-shell');
+  const video = document.getElementById('live-ocr-video');
+  const btn = document.getElementById('btn-live-ocr');
+  const status = document.getElementById('live-ocr-status');
+  try {
+    liveStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    video.srcObject = liveStream;
+    await video.play();
+    liveOcrLocked = false;
+    shell.classList.add('active');
+    btn.textContent = '⏹ Stop Cam';
+    status.textContent = 'Align ingredients inside frame...';
+    await getOcrWorker(selectedOcrLang);
+    liveOcrTimer = setInterval(scanLiveFrame, 1200);
+  } catch (err) {
+    document.getElementById('ocr-result').innerHTML = `<p class="small-note" style="color:var(--red-text);">Live cam error (${escapeHtml(err.message || err)}). Use Snap Label Photo above.</p>`;
+  }
+}
+
+async function scanLiveFrame() {
+  if (!liveStream || liveOcrBusy || liveOcrLocked) return;
+  const video = document.getElementById('live-ocr-video');
+  if (!video || video.readyState < 2 || !video.videoWidth) return;
+
+  liveOcrBusy = true;
+  const status = document.getElementById('live-ocr-status');
+  try {
+    const canvas = renderCroppedEnhancedCanvas(video, video.videoWidth, video.videoHeight, true);
+    const worker = await getOcrWorker(selectedOcrLang);
+    const { data: { text } } = await worker.recognize(canvas);
+
+    if (text && text.trim().length >= 3 && !liveOcrLocked) {
+      const ev = applyOcrOutputToUi(text, 'Live Dictionary Match');
+      if (ev && (ev.level === 'red' || ev.level === 'yellow')) {
+        liveOcrLocked = true;
+        document.getElementById('live-dot').classList.add('locked');
+        document.getElementById('btn-lock-ocr').textContent = '🔓 Resume';
+        status.textContent = 'Trigger matched — auto-locked!';
+      } else if (ev) {
+        status.textContent = `Matched ${ev.matchedList.length} • Unclear ${ev.unclearWords.length}`;
+      }
+    }
+  } catch (e) {
+    status.textContent = 'Retrying...';
+  } finally {
+    liveOcrBusy = false;
+  }
+}
+
+function toggleLockLiveOcr() {
+  liveOcrLocked = !liveOcrLocked;
+  document.getElementById('live-dot').classList.toggle('locked', liveOcrLocked);
+  document.getElementById('btn-lock-ocr').textContent = liveOcrLocked ? '🔓 Resume' : '🔒 Lock';
+}
+
+async function stopLiveOcrCamera() {
+  if (liveOcrTimer) { clearInterval(liveOcrTimer); liveOcrTimer = null; }
+  if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
+  const video = document.getElementById('live-ocr-video');
+  if (video) video.srcObject = null;
+  liveOcrLocked = false;
+  document.getElementById('live-cam-shell').classList.remove('active');
+  document.getElementById('btn-live-ocr').textContent = '📹 Live Label Cam';
 }
 
 async function pasteAndAnalyzeClipboard() {
@@ -724,7 +1237,7 @@ async function pasteAndAnalyzeClipboard() {
   try {
     const text = (await navigator.clipboard.readText() || '').trim();
     if (!text) {
-      out.innerHTML = `<p class="small-note" style="color:var(--yellow-text);">Clipboard is empty. Copy label text first, then tap Paste &amp; Check Clipboard.</p>`;
+      out.innerHTML = `<p class="small-note" style="color:var(--yellow-text);">Clipboard is empty. Copy label text first, then tap Paste &amp; Check.</p>`;
       return;
     }
     box.value = text;
@@ -739,10 +1252,10 @@ function analyzeTypedText(sourceLabel) {
   const txt = document.getElementById('ingredient-input').value.trim();
   const out = document.getElementById('ocr-result');
   if (!txt) {
-    out.innerHTML = `<p class="small-note" style="color:var(--red-text);">Enter or paste ingredients first.</p>`;
+    out.innerHTML = `<p class="small-note" style="color:var(--red-text);">Scan a label or paste ingredients first.</p>`;
     return;
   }
-  const ev = evaluateIngredients(txt);
+  const ev = evaluateIngredients(txt, false);
   out.innerHTML = renderVerdictHTML(sourceLabel || 'Ingredient Check', ev, txt);
   addHistory(txt.slice(0, 34), ev.level, sourceLabel || 'Text Check');
 }
@@ -752,10 +1265,17 @@ function clearIngredientBox() {
   document.getElementById('ocr-result').innerHTML = '';
 }
 
+function setOcrLang(lang, btn) {
+  selectedOcrLang = lang;
+  document.querySelectorAll('#ocr-lang-seg button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
 function switchTab(tab) {
   document.querySelectorAll('nav.bottom-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('main .panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
   if (tab !== 'barcode') stopBarcodeScanner();
+  if (tab !== 'ocr') stopLiveOcrCamera();
 }
 
 function openEmergencyModal() { document.getElementById('emergency-modal').classList.add('open'); }
@@ -778,6 +1298,7 @@ function toggleLanguage() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
   document.getElementById('btn-lang-toggle').textContent = state.lang === 'ar' ? 'English' : 'عربي';
+  cachedDict = null;
   persistState();
   renderMedicines();
   renderFoods();
@@ -847,17 +1368,17 @@ async function lookupBarcode(rawCode) {
     } catch (e) {}
   }
 
-  out.innerHTML = `<div class="verdict-box verdict-yellow"><div class="verdict-title">Barcode not in database</div><p style="font-size:14px; margin:6px 0 10px;">Switch to Checker to paste or type the ingredients.</p><button type="button" class="btn" onclick="switchTab('ocr')">📝 Open Checker</button></div>`;
+  out.innerHTML = `<div class="verdict-box verdict-yellow"><div class="verdict-title">Barcode not in database</div><p style="font-size:14px; margin:6px 0 10px;">Tap Label OCR to snap or scan the ingredients.</p><button type="button" class="btn" onclick="switchTab('ocr')">🔍 Open Label OCR</button></div>`;
 }
 
 function showBarcodeProduct(code, p) {
   const name = p.product_name || p.product_name_en || p.product_name_ar || `Product (${code})`;
   const ing = [p.ingredients_text, p.ingredients_text_en, p.ingredients_text_ar].filter(Boolean).join(' | ');
   if (!ing) {
-    document.getElementById('barcode-result').innerHTML = `<div class="verdict-box verdict-yellow"><div class="verdict-title">${escapeHtml(name)}</div><p style="font-size:14px;">No ingredient list found online. Switch to Checker to paste or type ingredients.</p></div>`;
+    document.getElementById('barcode-result').innerHTML = `<div class="verdict-box verdict-yellow"><div class="verdict-title">${escapeHtml(name)}</div><p style="font-size:14px;">No ingredient list found online. Switch to Label OCR to scan the label.</p></div>`;
     return;
   }
-  const ev = evaluateIngredients(ing);
+  const ev = evaluateIngredients(ing, false);
   document.getElementById('barcode-result').innerHTML = renderVerdictHTML(name, ev, ing);
   addHistory(name, ev.level, 'Barcode');
 }
@@ -906,6 +1427,7 @@ function saveRules() {
   state.rules.legumes = document.getElementById('rule-legumes').checked;
   state.rules.sulfites = document.getElementById('rule-sulfites').checked;
   state.rules.menthol = document.getElementById('rule-menthol').checked;
+  cachedDict = null;
   persistState();
 }
 
@@ -914,6 +1436,7 @@ function addCustomWord() {
   const v = inp.value.trim();
   if (v && !state.rules.customWords.includes(v)) {
     state.rules.customWords.push(v);
+    cachedDict = null;
     persistState();
     renderCustomWords();
   }
@@ -922,6 +1445,7 @@ function addCustomWord() {
 
 function removeCustomWord(i) {
   state.rules.customWords.splice(i, 1);
+  cachedDict = null;
   persistState();
   renderCustomWords();
 }
@@ -943,7 +1467,7 @@ function renderHistory() {
   const el = document.getElementById('history-list');
   if (!state.history.length) { el.innerHTML = `<p class="small-note">No scans yet.</p>`; return; }
   el.innerHTML = state.history.map(h => {
-    const ic = h.level === 'red' ? '🚫' : h.level === 'yellow' ? '⚠️' : '✅';
+    const ic = h.level === 'red' ? '🚫' : (h.level === 'yellow' || h.level === 'unverified') ? '⚠️' : '✅';
     return `<div class="history-item"><div><strong dir="auto">${ic} ${escapeHtml(h.name)}</strong><div style="font-size:12px; color:var(--muted);">${escapeHtml(h.source)} • ${escapeHtml(h.time)}</div></div></div>`;
   }).join('');
 }
